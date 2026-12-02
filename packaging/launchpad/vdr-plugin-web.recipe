@@ -1,0 +1,2 @@
+# git-build-recipe format 0.4 deb-version {debversion}+daily{time}+r{revno}
+https://git.launchpad.net/~hotzenplotz5/+git/vdr-plugin-web work/vdr-suite-hbbtv-runtime-v1
