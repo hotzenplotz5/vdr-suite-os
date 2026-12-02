@@ -42,3 +42,7 @@ yaVDR-Ansible devel group_vars/all at 7abb08a4937fc1a2cb08dd6c7f7de2a223132d9e d
 ## Reproducible APT evidence (OS.1)
 
 Launchpad web/API and direct PPA archive URL access was retried on 2026-12-02 and remained unavailable from the research environment. A read-only package resolution probe and VM procedure now exist: [package resolution](package-resolution.md). Actual signed archive and ABI evidence remains outstanding. Do not mistake source declarations or simulated install success for physical hardware acceptance.
+
+## Reference system update (2026-12-02)
+
+Maintainer-provided dpkg, vdrctl and APT policy output confirms VDR 2.8.3-0yavdr0~resolute, vaapivideo 1.10.1-0yavdr0~resolute and SuiteOSD 0.9.29~dev installed; both output and SuiteOSD enabled, softhddevice disabled. Cached APT indexes show both intended Seahawk PPAs for resolute amd64. Suite PPA absent in supplied policy; verify actual publication separately. Package-specific origin and signed fresh indexes remain unverified. See [reference profile audit](reference-package-audit.md) for pruning and the resolved image fork name. This supersedes the earlier unresolved image repository name; not the unresolved exact build provenance.

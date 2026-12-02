@@ -47,7 +47,8 @@
       "vdr-plugin-epgsearch",
       "vdr-plugin-tvscraper",
       "vdr-plugin-osdteletext",
-      "vdr-plugin-restfulapi"
+      "vdr-plugin-restfulapi",
+      "vdrctl"
     ]
   },
   "profiles": {
@@ -57,7 +58,7 @@
         "vdr-plugin-suiteosd",
         "vdr-plugin-softhddevice",
         "vdr-plugin-mp3",
-        "vdr-plugin-image",
+        "vdr-plugin-image-next",
         "vdr-plugin-web",
         "cefbrowser",
         "remotetranscode"
@@ -81,7 +82,7 @@
     "music-addon",
     "hardware-specific output and IR",
     "HbbTV publication",
-    "native image source",
+    "image-next release branch and PPA publication",
     "addon onboarding"
   ],
   "note": "Inventory only; never consume as an apt install list before resolving package availability and profile requirements.",
@@ -91,5 +92,42 @@
       "music-addon"
     ],
     "activation": "existing Suite flows; no automatic jobs"
-  }
+  },
+  "native_image": {
+    "package": "vdr-plugin-image-next",
+    "plugin": "image_next",
+    "repository": "https://github.com/hotzenplotz5/vdr-plugin-image-nex",
+    "upstream": "https://github.com/vdr-projects/vdr-plugin-image",
+    "reference_installed_version": "0.7.0~rc1-1",
+    "source_branch_candidate": "fix/skindesigner-grid-20261125",
+    "source_commit": "ab2af716995fdbd862769403c7b239aecef136e4",
+    "status": "retain existing fork; exact installed source and release branch not proven"
+  },
+  "reference_observation": {
+    "vdr": "2.8.3-0yavdr0~resolute",
+    "vaapivideo": "1.10.1-0yavdr0~resolute",
+    "suiteosd": "0.9.29~dev",
+    "source_indexes_observed": [
+      "seahawk1986-hotmail/vdr-2.8.3",
+      "seahawk1986-hotmail/resolute-main"
+    ],
+    "note": "Maintainer supplied installed package and active plugin inventory 2026-12-02; installed version and cached archive index are not proof of package origin, current availability or dependency closure."
+  },
+  "excluded_from_default": [
+    "kodi",
+    "vdr-plugin-vnsiserver",
+    "vdr-rectools-cli",
+    "vdr-rectools-web",
+    "vdr-plugin-osd2web",
+    "vdr-plugin-skindesigner",
+    "vdr-plugin-skinsimple",
+    "vdr-plugin-desktop",
+    "vdr-plugin-menuorg",
+    "vdr-plugin-live-ng",
+    "python3-yavdr-frontend",
+    "kiosk-browser",
+    "firefox",
+    "openbox"
+  ],
+  "exclusion_note": "Not explicitly requested by native Suite OS profile; retain if required by actual dependency closure, user choice or classic yaVDR migration. Never uninstall from existing systems automatically."
 }

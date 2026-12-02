@@ -34,6 +34,16 @@ class AuditTests(unittest.TestCase):
         self.assertNotIn(name, package_plan(INVENTORY, "htpc"))
         self.assertIn(name, package_plan(INVENTORY, "htpc", streamdev=True))
 
+    def test_native_image_and_legacy_exclusions(self):
+        plan = package_plan(INVENTORY, "htpc")
+        self.assertIn("vdr-plugin-image-next", plan)
+        self.assertNotIn("vdr-plugin-image", plan)
+        self.assertIn("vdr-suite-addon-image", plan)
+        self.assertIn("vdrctl", plan)
+        for name in INVENTORY["excluded_from_default"]:
+            self.assertNotIn(name, plan)
+            self.assertNotIn(name, package_plan(INVENTORY, "server"))
+
     def test_candidate(self):
         self.assertEqual(candidate("vdr:\n  Installed: (none)\n  Candidate: 2:2.8.3-1\n"), "2:2.8.3-1")
         self.assertIsNone(candidate("  Candidate: (none)\n"))
