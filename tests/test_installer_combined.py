@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -8,7 +9,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import render_combined_installer as combined
-import test_installer_boot as boot
+# Test discovery already imports tests/test_installer_boot.py under this
+# basename. Load the production harness explicitly, without name shadowing.
+spec = importlib.util.spec_from_file_location(
+    "combined_iso_boot_harness", ROOT / "tools/test_installer_boot.py")
+boot = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(boot)
 
 BASE = """set timeout=30
 loadfont unicode
@@ -24,6 +30,11 @@ menuentry "Ubuntu Server with HWE kernel" {
 
 
 class CombinedInstallerTests(unittest.TestCase):
+    def test_imports_boot_harness_not_test_module(self):
+        self.assertEqual(Path(boot.__file__).resolve(),
+                         ROOT / "tools/test_installer_boot.py")
+        self.assertTrue(callable(boot.boot_command))
+
     def test_explicit_menu_and_original_entries(self):
         rendered = combined.grub_config(BASE)
         self.assertIn("set timeout=-1", rendered)
