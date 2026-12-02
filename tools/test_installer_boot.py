@@ -208,14 +208,12 @@ def boot(iso, firmware, profile):
                 raise RuntimeError("could not observe GRUB command prompt")
             print("TEST_ISO_GRUB_READY", profile, firmware, flush=True)
             monitor.line(command)
-            # Do not send further input: stop at the real language selection.
-            if not wait_until(lambda: language_visible(read_serial(serial)), 720, process):
-                raise RuntimeError("installer language selection not observed")
+            advance_to_language(console, process)
             print("INSTALLER_ISO_BOOT_PASS", profile, firmware, flush=True)
         finally:
             # Capture evidence on both success and failure. No writable target
             # disk exists. Quitting the guest leaves the installation untouched.
-            data = read_serial(serial)
+            data = console.read() if console is not None else b""
             print("SERIAL_TAIL\n" + ANSI.sub(b"", data[-24000:]).decode(
                 "utf-8", errors="replace"), flush=True)
             if console is not None:
