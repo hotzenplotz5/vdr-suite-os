@@ -1,0 +1,49 @@
+name: Isolated full installer fixture
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/run_installer_fixture.sh'
+      - 'tools/render*installer.py'
+      - 'tools/build_installer_iso.sh'
+      - 'tools/build_fixture_archive.py'
+      - 'tests/integration/*target*.sh'
+      - 'tests/integration/render_install_fixture.py'
+      - 'tests/test_installer_fixture.py'
+      - '.github/workflows/installer-fixture.yml'
+      - 'debian/**'
+      - 'bin/**'
+      - 'systemd/**'
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [htpc, server]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential debhelper dpkg-dev xorriso ubuntu-keyring gpgv grub-common qemu-system-x86 qemu-utils e2fsprogs
+      - run: python3 -m unittest discover -s tests -p test_installer_fixture.py -v
+      - run: |
+          bash -n tools/run_installer_fixture.sh
+          for script in tests/integration/{install-target,target-provision,target-verify}.sh; do bash -n "$script"; done
+          dpkg-buildpackage -us -uc -b
+          python3 tools/build_fixture_archive.py --source .. --archive /tmp/suite-install-archive --version "$(dpkg-parsechangelog -S Version)"
+      - name: Fetch and remaster original signed Ubuntu medium
+        run: |
+          mkdir -p /tmp/suite-install-iso
+          d=/tmp/suite-install-iso
+          base=https://releases.ubuntu.com/resolute
+          for file in SHA256SUMS SHA256SUMS.gpg ubuntu-26.04.1-live-server-amd64.iso; do
+            curl --fail --location --retry 3 "$base/$file" -o "$d/$file"
+          done
+          bash tools/build_installer_iso.sh combined "$d/ubuntu-26.04.1-live-server-amd64.iso" "$d/SHA256SUMS" "$d/SHA256SUMS.gpg" "$d/combined.iso"
+          rm "$d/ubuntu-26.04.1-live-server-amd64.iso"
+      - name: Install to disposable virtual disk and verify second disk
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: bash tools/run_installer_fixture.sh "$PROFILE" /tmp/suite-install-iso/combined.iso /tmp/suite-install-archive
