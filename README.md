@@ -41,3 +41,5 @@ On supported Ubuntu 26.04, after configuring the three signed PPAs using Ubuntu'
 The development config package includes read-only commands vdr-suite-os-status and vdr-suite-os-hardware (see [hardware discovery](docs/hardware-discovery.md)). No automatic host changes yet.
 
 Development configuration inspection: vdr-suite-os-configure; see [configuration foundation](docs/configuration-foundation.md). It is read-only by default and includes an explicitly requested directory creation operation for missing standard media paths only.
+
+Native HTPC diagnostics and explicit plugin configuration: vdr-suite-os-tv (see [native TV output](docs/native-tv-output.md)). Not yet automatically executed on installation.

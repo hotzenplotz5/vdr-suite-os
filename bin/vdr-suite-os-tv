@@ -1,0 +1,105 @@
+#!/usr/bin/python3
+"""Inspect and explicitly configure the native Intel-first VDR HTPC profile."""
+import argparse
+import json
+import os
+import re
+import subprocess
+
+REQUIRED = ("vaapivideo", "suiteosd", "suitebridge", "epgsearch",
+            "tvscraper", "mp3", "image_next", "web", "osdteletext")
+ALTERNATIVE_OUTPUTS = ("softhddevice", "softhddevice-cuvid", "softhddevice-drm",
+                       "softhddevice-drm-gles", "softhdcuvid", "softhddrm",
+                       "softhdvaapi", "xineliboutput", "xine")
+STATES = {"enabled", "disabled", "static"}
+
+
+def run(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=15,
+                           check=False, env={**os.environ, "LC_ALL": "C"})
+        return {"returncode": p.returncode, "stdout": p.stdout.strip(),
+                "stderr": p.stderr.strip()}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"returncode": None, "stdout": "", "stderr": str(exc)}
+
+
+def parse_status(text):
+    """Parse documented vdrctl table columns; ignore other rows and headers."""
+    states = {}
+    for line in text.splitlines():
+        fields = line.split()
+        if (len(fields) >= 3 and fields[1] in STATES and
+                re.fullmatch(r"[a-zA-Z0-9_.-]+", fields[0]) and
+                fields[2].isdecimal()):
+            states[fields[0]] = fields[1]
+    return states
+
+
+def plan(states):
+    missing = [name for name in REQUIRED if name not in states]
+    static = [name for name in REQUIRED if states.get(name) == "static"]
+    conflicts = [name for name in ALTERNATIVE_OUTPUTS if states.get(name) == "static"]
+    # Enable the target output before disabling any alternate configuration.
+    commands = [["vdrctl", "enable", name] for name in REQUIRED
+                if states.get(name) == "disabled"]
+    commands += [["vdrctl", "disable", name] for name in ALTERNATIVE_OUTPUTS
+                 if states.get(name) == "enabled"]
+    return {"missing_plugins": missing, "static_required": static,
+            "static_output_conflicts": conflicts, "commands": commands,
+            "note": "Static means a config entry, not proof of a loaded plugin."}
+
+
+def inspect(runner=run):
+    status = runner(["vdrctl", "status"])
+    states = parse_status(status["stdout"]) if status["returncode"] == 0 else {}
+    groups = runner(["id", "-nG", "vdr"])
+    group_names = groups["stdout"].split() if groups["returncode"] == 0 else []
+    return {"schema_version": 1, "profile": "htpc", "status_query": status,
+            "plugin_states": states, "plan": plan(states),
+            "vdr_groups": group_names,
+            "group_query": groups,
+            "missing_output_groups": [name for name in ("video", "render", "audio")
+                                      if name not in group_names],
+            "note": "No DRM/ALSA devices opened. Group presence does not prove access."}
+
+
+def apply(report, runner=run):
+    """Explicit config-only operation; never restart VDR or alter plugin args."""
+    p = report["plan"]
+    if (report["status_query"]["returncode"] != 0 or not report["plugin_states"]
+            or p["missing_plugins"] or p["static_output_conflicts"]):
+        return {"status": "incomplete-plugin-configuration", "executed": []}
+    executed = []
+    for command in p["commands"]:
+        result = runner(command)
+        executed.append({"argv": command, **result})
+        if result["returncode"] != 0:
+            return {"status": "command-failed", "executed": executed}
+    after = runner(["vdrctl", "status"])
+    states = parse_status(after["stdout"]) if after["returncode"] == 0 else {}
+    remaining = plan(states)
+    success = (after["returncode"] == 0 and not remaining["commands"]
+               and not remaining["missing_plugins"]
+               and not remaining["static_output_conflicts"])
+    return {"status": "configured" if success else "verification-incomplete",
+            "executed": executed, "after": after, "remaining": remaining,
+            "note": "Changes affect plugin configuration; no VDR restart performed."}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true",
+                        help="explicitly configure native HTPC plugins via vdrctl")
+    args = parser.parse_args()
+    report = inspect()
+    if args.apply:
+        report["apply_result"] = apply(report)
+    print(json.dumps(report, indent=2))
+    if args.apply and report["apply_result"]["status"] != "configured":
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

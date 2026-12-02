@@ -27,3 +27,5 @@ Development package build: CI builds four architecture-independent .deb files an
 Hardware inventory tests use synthetic sysfs/devfs/procfs fixtures for Gemini Lake Intel, DVB, HDMI, IRMP, missing hardware, headless and non-Intel detection. Packaged diagnostic commands are executed in CI; hardware facts from the runner are not physical HTPC validation.
 
 Configuration fixtures test custom yaVDR recording paths, multiple conflicting observations, explicit runtime flags, missing configuration, existing media data/symlinks and idempotent directory creation in temporary directories. The extracted config command runs in read-only mode in CI. No write operation is run against the CI host or productive yaVDR.
+
+Native TV configuration tests use simulated vdrctl output and commands, including image_next and static osdteletext, missing plugins, alternate output, failure and idempotence. The extracted command runs read-only in CI. Actual vdrctl package integration, device access and TV runtime remain untested.

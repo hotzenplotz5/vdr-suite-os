@@ -50,7 +50,10 @@ Depends: ${misc:Depends},
  vdr-plugin-image-next,
  vdr-plugin-web,
  cefbrowser,
- remotetranscode
+ remotetranscode,
+ intel-media-va-driver-non-free,
+ vainfo,
+ alsa-utils
 Description: complete VDR-Suite OS native television profile
  Intel-first vaapivideo output, SuiteOSD, music, pictures and HbbTV.
  This development profile describes the intended complete package set;

@@ -64,7 +64,10 @@
         "vdr-plugin-image-next",
         "vdr-plugin-web",
         "cefbrowser",
-        "remotetranscode"
+        "remotetranscode",
+        "intel-media-va-driver-non-free",
+        "vainfo",
+        "alsa-utils"
       ],
       "output_preference": {
         "intel": "vdr-plugin-vaapivideo",
@@ -72,7 +75,8 @@
           "vdr-plugin-softhddevice"
         ],
         "status": "maintainer-reported working with SuiteOSD; package and OS acceptance pending"
-      }
+      },
+      "driver_note": "Intel-first draft: reference uses non-free iHD driver; actual VPP/access and APT resolution pending. Alternative GPU packaging to be resolved separately."
     },
     "server": {
       "candidates": []

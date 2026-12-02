@@ -6,7 +6,7 @@
 | OS.1 | Signed package sources, resolved inventory and metapackages | in progress; draft Debian metapackages and resolver added; real closure and publication pending |
 | OS.2 | APT-based online installation and shared idempotent provisioning | in progress; native VDR path discovery and bounded media directory provisioning; automatic host setup pending |
 | OS.3 | Intel reference hardware discovery, media storage and drivers | in progress; read-only hardware inventory implemented |
-| OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | planned |
+| OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | in progress; explicit plugin configuration and Intel driver candidates; runtime setup pending |
 | OS.5 | Full released add-on bundle and supported first-run activation | planned |
 | OS.6 | Guided initial configuration and diagnostics | planned |
 | OS.7 | VM install, upgrade, rerun and failure tests; real hardware acceptance | planned |
