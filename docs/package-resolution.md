@@ -39,3 +39,5 @@ Native output/remote choice, HbbTV publication, Music addon package, Image plugi
 Use actual audit output to establish package origins, package versions, ABI closure and dependency classification. Define metapackages from confirmed requirements rather than assuming every candidate is mandatory. The shared provisioning layer will use the same inventory for ISO and online installation, and retain separate configuration ownership to support yaVDR migration.
 
 Reference package inventory now confirms the two Seahawk source indexes and installed VDR 2.8.3 on the maintainer's system. Use vdr-plugin-image-next (not vdr-plugin-image) for native image. Do not copy all manually installed packages: the reference includes development tools and legacy yaVDR components. See [reference package audit](reference-package-audit.md). Kodi is not a default package.
+
+Own packages must be published as coherent Resolute/VDR ABI builds before offering a complete installation. See [Launchpad publication plan](launchpad-publication.md). Do not build plugins on end-user systems as an implicit fallback for absent packages.

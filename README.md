@@ -20,6 +20,7 @@ Compatibility with yaVDR-Ansible is an explicit design goal: retain the common U
 - [Architecture](docs/architecture.md)
 - [Dependency audit](docs/dependency-audit.md)
 - [Reference package selection](docs/reference-package-audit.md)
+- [Launchpad publication plan](docs/launchpad-publication.md)
 - [yaVDR compatibility and migration](docs/yavdr-compatibility.md)
 - [Hardware and remote audit](docs/hardware-remote-audit.md)
 - [Roadmap](docs/roadmap.md)
