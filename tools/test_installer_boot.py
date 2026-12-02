@@ -154,7 +154,18 @@ def wait_until(predicate, seconds, process):
     return False
 
 
-def boot(iso, firmware, profile):
+class GrubPromptUnavailable(RuntimeError):
+    """The test keyboard could not establish a GRUB prompt before boot."""
+
+
+def grub_prompt_visible(raw):
+    # UEFI's firmware console can duplicate or interleave terminal output.
+    # Only accept a normal command prompt after switching to serial output.
+    return b"grub>" in ANSI.sub(b"", raw)
+
+
+def boot_once(iso, firmware, profile, initial_delay):
+
     iso = iso.resolve(strict=True)
     if not iso.is_file():
         raise ValueError("ISO must be a regular file")
@@ -195,17 +206,18 @@ def boot(iso, firmware, profile):
             # firmware initialization keys may be ignored; retry only until
             # a real serial GRUB prompt is observed.
             found = False
-            for _ in range(10):
+            time.sleep(initial_delay)
+            for _ in range(5):
                 time.sleep(3)
                 monitor.key("c")
                 monitor.key("ctrl-u")
                 monitor.line("serial --unit=0 --speed=115200")
-                monitor.line("terminal_output console serial")
-                if wait_until(lambda: b"grub>" in console.read(), 2, process):
+                monitor.line("terminal_output serial")
+                if wait_until(lambda: grub_prompt_visible(console.read()), 4, process):
                     found = True
                     break
             if not found:
-                raise RuntimeError("could not observe GRUB command prompt")
+                raise GrubPromptUnavailable("could not observe GRUB command prompt before kernel start")
             print("TEST_ISO_GRUB_READY", profile, firmware, flush=True)
             monitor.line(command)
             advance_to_language(console, process)
@@ -230,6 +242,22 @@ def boot(iso, firmware, profile):
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+
+
+def boot(iso, firmware, profile, attempt=boot_once):
+    # Retry only the pre-kernel test-console handshake. Each attempt creates
+    # a fresh VM and fresh OVMF variables. Do not retry installer/kernel failures
+    # or accept a boot without the actual language selection.
+    delays = (0, 5, 12) if firmware == "uefi" else (0,)
+    for index, delay in enumerate(delays, 1):
+        try:
+            print("TEST_ISO_BOOT_ATTEMPT", profile, firmware, index, flush=True)
+            attempt(iso, firmware, profile, delay)
+            return
+        except GrubPromptUnavailable:
+            if index == len(delays):
+                raise
+            print("TEST_GRUB_HANDSHAKE_RETRY", profile, firmware, index, flush=True)
 
 
 def main():

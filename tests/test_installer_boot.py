@@ -44,6 +44,37 @@ class InstallerBootTests(unittest.TestCase):
         with patch.object(boot, "wait_until", side_effect=lambda predicate, timeout, process: predicate()):
             boot.advance_to_language(Console(), None)
 
+    def test_grub_prompt_ignores_terminal_escape(self):
+        self.assertTrue(boot.grub_prompt_visible(b"gr\x1b[0mub>"))
+        self.assertFalse(boot.grub_prompt_visible(b"UEFI DVD-ROM booting"))
+
+    def test_only_pre_kernel_uefi_handshake_is_retried(self):
+        calls = []
+        def attempt(iso, firmware, profile, delay):
+            calls.append(delay)
+            if len(calls) == 1:
+                raise boot.GrubPromptUnavailable("test prompt unavailable")
+        boot.boot(Path("test.iso"), "uefi", "htpc", attempt)
+        self.assertEqual(calls, [0, 5])
+
+    def test_installer_failure_not_retried(self):
+        calls = []
+        def attempt(*args):
+            calls.append(args)
+            raise RuntimeError("installer language selection not observed")
+        with self.assertRaisesRegex(RuntimeError, "language selection"):
+            boot.boot(Path("test.iso"), "uefi", "htpc", attempt)
+        self.assertEqual(len(calls), 1)
+
+    def test_grub_retries_bounded(self):
+        calls = []
+        def attempt(*args):
+            calls.append(args)
+            raise boot.GrubPromptUnavailable("test prompt unavailable")
+        with self.assertRaises(boot.GrubPromptUnavailable):
+            boot.boot(Path("test.iso"), "uefi", "htpc", attempt)
+        self.assertEqual(len(calls), 3)
+
     def test_read_native_grub_paths(self):
         self.assertEqual(boot.boot_command(
             "menuentry 'Try or Install Ubuntu Server' {\n"
