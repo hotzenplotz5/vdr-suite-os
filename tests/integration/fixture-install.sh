@@ -134,7 +134,7 @@ done
 if [ "$scenario" = transition ]; then
     # Use the same local-only indexes for the installed read-only planner.
     # This file exists only in this disposable container.
-    printf 'Dir::Etc::sourcelist "/tmp/suite-fixture.list";\nDir::Etc::sourceparts "-";\n' \
+    printf 'Dir::Etc::sourcelist "/tmp/suite-fixture.list";\nDir::Etc::sourceparts "-";\nAPT::Get::Assume-Yes "true";\n' \
         >/etc/apt/apt.conf.d/99suite-fixture
     mkdir -p /var/lib/vdr-suite/backend-agent /srv/vdr/video /etc/vdr
     printf 'fixture-identity\n' >/var/lib/vdr-suite/backend-agent/identity
@@ -179,9 +179,19 @@ assert not plan["apt_simulation"]["unexpected_removals"], plan
 assert "vdr-suite-daemon" in plan["retain_suite_packages"], plan
 PY
     }
+    apply_profile() {
+        vdr-suite-os-migrate --target "$1" --apply-profile >/tmp/transition-apply.json
+        python3 - <<'PY'
+import json
+from pathlib import Path
+result = json.loads(Path("/tmp/transition-apply.json").read_text())["apply_profile_result"]
+assert result["status"] == "profile-packages-transitioned", result
+assert not result["missing_retained_packages"], result
+PY
+    }
     # HTPC -> server: remove the profile, not its shared packages or data.
     assert_plan suite-server vdr-suite-os-server vdr-suite-os-htpc
-    apt_fixture install -y --no-install-recommends vdr-suite-os-server vdr-suite-os-htpc-
+    apply_profile suite-server
     test ! -L "$unit"
     test ! -e "$native"
     test -L "$other_unit"
@@ -189,7 +199,7 @@ PY
     assert_preserved
     # Server -> classic-marker baseline: no upstream playbook is executed.
     assert_plan classic-yavdr "" vdr-suite-os-server
-    apt_fixture remove -y vdr-suite-os-server
+    apply_profile classic-yavdr
     test ! -L "$other_unit"
     test ! -L "$unit"
     test ! -e "$native"
@@ -199,7 +209,7 @@ PY
     # Return to Suite HTPC without purge. The first-boot process must preserve
     # the existing classic host marker; ownership handover is a separate step.
     assert_plan suite-htpc vdr-suite-os-htpc ""
-    apt_fixture install -y --no-install-recommends vdr-suite-os-htpc
+    apply_profile suite-htpc
     test -L "$unit"
     test -e "$unit"
     test ! -L "$other_unit"

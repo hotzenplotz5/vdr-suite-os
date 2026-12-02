@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 
 TOOLS = Path(__file__).resolve().parent
 TARGETS = ("classic-yavdr", "suite-htpc", "suite-server")
@@ -178,6 +179,8 @@ def observe(target, runner=run, root=Path("/")):
 
 PROFILE_PACKAGES = {"suite-htpc": "vdr-suite-os-htpc",
                     "suite-server": "vdr-suite-os-server"}
+APT_OPTIONS = ("-o", "APT::Get::AutomaticRemove=false", "-o", "APT::Get::Purge=false",
+               "--no-install-recommends")
 OUTPUT_PLUGINS = {"vaapivideo", "softhddevice", "softhddevice-cuvid",
                   "softhddevice-drm", "softhddevice-drm-gles", "softhdcuvid",
                   "softhddrm", "softhdvaapi", "xineliboutput", "xine", "pvr350", "vaapidevice"}
@@ -196,10 +199,10 @@ def profile_plan(report, runner=run):
                     or name in ("vdr-plugin-suitebridge", "vdr-plugin-suiteosd"))
     command = []
     if install:
-        command = ["apt-get", "--simulate", "install", *install,
+        command = ["apt-get", "--simulate", *APT_OPTIONS, "install", *install,
                    *(name + "-" for name in remove)]
     elif remove:
-        command = ["apt-get", "--simulate", "remove", *remove]
+        command = ["apt-get", "--simulate", *APT_OPTIONS, "remove", *remove]
     result = {"install_profiles": install, "remove_profiles": remove,
               "retain_suite_packages": retain, "apt_simulation": {
                   "command": command, "status": "not-needed",
@@ -333,17 +336,102 @@ def migration_plan(report, runner=run):
                     "not validate upstream playbooks or real multimedia runtime."}
 
 
+
+def execute(argv):
+    """Leave APT's normal interactive transaction output on the terminal."""
+    try:
+        return subprocess.run(argv, check=False, stdout=sys.stderr,
+                              env={**os.environ, "LC_ALL": "C"}).returncode
+    except OSError:
+        return None
+
+
+def apply_profile(report, runner=run, action_runner=execute):
+    """Explicit package-only transition; not a frontend or classic playbook switch."""
+    plan = profile_plan(report, runner)
+    result = {"status": "profile-not-changed", "operations": [],
+              "note": "Package profile only. No upstream playbook, VDR restart, "
+                      "native output/input handover or automatic purge/autoremove requested."}
+
+    def expected(simulated):
+        simulation = simulated["apt_simulation"]
+        removed = {row["package"].split(":")[0] for row in simulation["changes"]
+                   if row["action"] == "Remv"}
+        installed = {row["package"].split(":")[0] for row in simulation["changes"]
+                     if row["action"] == "Inst"}
+        return (simulation["status"] == "simulated"
+                and not simulation["unexpected_removals"]
+                and removed == set(simulated["remove_profiles"])
+                and set(simulated["install_profiles"]).issubset(installed))
+
+    if plan["apt_simulation"]["status"] == "not-needed":
+        result["status"] = "profile-already-selected"
+        return result
+    if not expected(plan):
+        result["status"] = "profile-transaction-not-verified"
+        result["simulation"] = plan["apt_simulation"]
+        return result
+    # Retain shared Suite packages even after the profile's dependency is removed.
+    # Do not change unrelated auto/manual package marks.
+    rc, raw = runner(["apt-mark", "showmanual"])
+    if rc != 0:
+        result["status"] = "retention-state-unavailable"
+        return result
+    manual = {name.split(":")[0] for name in raw.splitlines()}
+    mark = sorted(set(plan["retain_suite_packages"]) - manual)
+    if mark:
+        rc = action_runner(["apt-mark", "manual", *mark])
+        result["operations"].append({"step": "retain-suite-packages",
+                                     "packages": mark, "returncode": rc})
+        if rc != 0:
+            result["status"] = "retention-mark-failed"
+            return result
+    # Recheck the exact transaction after package-mark changes.
+    plan = profile_plan(report, runner)
+    if not expected(plan):
+        result["status"] = "profile-transaction-changed"
+        result["simulation"] = plan["apt_simulation"]
+        return result
+    command = [arg for arg in plan["apt_simulation"]["command"] if arg != "--simulate"]
+    rc = action_runner(command)
+    result["operations"].append({"step": "apt-profile-transition",
+                                 "command": command, "returncode": rc})
+    if rc != 0:
+        result["status"] = "profile-transaction-failed"
+        return result
+    rc, raw = runner(["dpkg-query", "-W",
+                      "-f=${binary:Package}\t${db:Status-Status}\t${Version}\t${Provides}\t${Depends}\n"])
+    current = {name.split(":")[0] for name in package_inventory(raw)["installed"]}
+    selected = sorted(current.intersection(PROFILE_PACKAGES.values()))
+    desired = PROFILE_PACKAGES.get(report["target"])
+    missing = sorted(set(plan["retain_suite_packages"]) - current)
+    result.update(installed_profiles=selected, missing_retained_packages=missing)
+    if rc == 0 and selected == ([desired] if desired else []) and not missing:
+        result["status"] = "profile-packages-transitioned"
+    else:
+        result["status"] = "profile-verification-incomplete"
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=TARGETS, required=True)
     parser.add_argument("--plan", action="store_true",
                         help="include read-only APT simulation and profile handover review")
+    parser.add_argument("--apply-profile", action="store_true",
+                        help="explicitly apply only the planned APT metapackage transition")
     args = parser.parse_args()
     report = observe(args.target)
-    if args.plan:
+    if args.plan or args.apply_profile:
         report["migration_plan"] = migration_plan(report)
+    if args.apply_profile:
+        report["apply_profile_result"] = apply_profile(report)
     print(json.dumps(report, indent=2))
+    if args.apply_profile:
+        return 0 if report["apply_profile_result"]["status"] in (
+            "profile-packages-transitioned", "profile-already-selected") else 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
