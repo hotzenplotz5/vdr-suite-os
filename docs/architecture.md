@@ -24,3 +24,11 @@ Updates via APT; track tested VDR ABI + plugin combinations and package origins.
 - [Suite media architecture](https://github.com/hotzenplotz5/vdr-suite/blob/main/docs/adr/ADR-0053-client-playback-engine-media-adaptation-strategy.md)
 - [yaVDR Ansible](https://github.com/yavdr/yavdr-ansible) – evaluate roles for reuse and licenses; no code imported in OS.0.
 - [Ubuntu autoinstall](https://canonical-subiquity.readthedocs-hosted.com/en/latest/intro-to-autoinstall.html) – proposed ISO mechanism.
+
+## Full appliance and yaVDR interoperability (maintainer direction, 2026-12-02)
+
+Ship all released, supported Suite add-ons in both profiles by default, including Media Tools and Image Gallery, and Music once packaged/released. Track every new addon release for inclusion; no arbitrary minimal edition. Use existing activation and configuration paths and no automatic media jobs. Native MP3/Image/HbbTV are part of the complete HTPC target, subject to actual packages and redistribution. Server remains headless, not a reduced Suite application.
+
+vaapivideo + SuiteOSD is the first Intel HTPC output target: maintainer reports this combination already running on their system. Exact package versions and OS-specific repeatable acceptance remain outstanding. Keep softhddevice as a compatible alternative where appropriate. No forced Xorg stack for the native profile.
+
+Maintain a common package-managed VDR foundation compatible with yaVDR-Ansible where verified, not a fork or second VDR instance. Support reversible configuration ownership handover for the host/frontend layer, with independent Suite service retention. See [yaVDR compatibility](yavdr-compatibility.md) for shared conventions, conflict audit and migration test plan.

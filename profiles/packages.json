@@ -20,6 +20,16 @@
       "id": "suite",
       "ppa": "hotzenplotz5/vdr-suite",
       "status": "unverified"
+    },
+    {
+      "id": "seahawk-resolute-main",
+      "ppa": "seahawk1986-hotmail/resolute-main",
+      "status": "declared in upstream yavdr-ansible devel; availability unverified"
+    },
+    {
+      "id": "seahawk-yavdr-default-vdr",
+      "ppa": "seahawk1986-hotmail/vdr-2.8.1",
+      "status": "declared in upstream yavdr-ansible devel; compare with candidate vdr-2.8.3, do not mix ABI families"
     }
   ],
   "common": {
@@ -43,6 +53,7 @@
   "profiles": {
     "htpc": {
       "candidates": [
+        "vdr-plugin-vaapivideo",
         "vdr-plugin-suiteosd",
         "vdr-plugin-softhddevice",
         "vdr-plugin-mp3",
@@ -50,7 +61,14 @@
         "vdr-plugin-web",
         "cefbrowser",
         "remotetranscode"
-      ]
+      ],
+      "output_preference": {
+        "intel": "vdr-plugin-vaapivideo",
+        "alternatives": [
+          "vdr-plugin-softhddevice"
+        ],
+        "status": "maintainer-reported working with SuiteOSD; package and OS acceptance pending"
+      }
     },
     "server": {
       "candidates": []
@@ -66,5 +84,12 @@
     "native image source",
     "addon onboarding"
   ],
-  "note": "Inventory only; never consume as an apt install list before resolving package availability and profile requirements."
+  "note": "Inventory only; never consume as an apt install list before resolving package availability and profile requirements.",
+  "addon_policy": {
+    "default": "all released supported Suite add-ons in both profiles",
+    "pending": [
+      "music-addon"
+    ],
+    "activation": "existing Suite flows; no automatic jobs"
+  }
 }

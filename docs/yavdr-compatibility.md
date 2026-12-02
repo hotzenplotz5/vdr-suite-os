@@ -1,0 +1,43 @@
+# yaVDR-Ansible compatibility and reversible migration
+
+Status: maintainer-approved direction, design only (2026-12-02). No migration command is implemented or supported yet.
+
+## Shared foundation, separate ownership
+
+VDR-Suite OS is a complete appliance, not a replacement for the yaVDR ecosystem. Use the same supported Ubuntu release, VDR package family and native VDR state. One VDR instance. Keep the host/frontend provisioning owner explicit: Suite OS native HTPC, classic yaVDR HTPC, or headless. Keep Suite daemon, agent, web UI and all released supported Suite add-ons independently package-managed. Switching host configuration must not automatically purge Suite or its data. A classic setup without Suite is an optional explicit removal path; keep user data by default.
+
+## Verified upstream source
+
+[yaVDR-Ansible devel at 7abb08a4937fc1a2cb08dd6c7f7de2a223132d9e](https://github.com/yavdr/yavdr-ansible/tree/7abb08a4937fc1a2cb08dd6c7f7de2a223132d9e): README usage specifies Ubuntu Server 26.04.x (intro still says 20.04). group_vars/all supports host_vars/localhost overrides. Both yavdr07.yml and yavdr07-headless.yml and roles/vdr/tasks/main.yml inspected. No upstream code copied.
+
+| Contract | Upstream convention and OS design |
+|---|---|
+| OS | Ubuntu 26.04 target; actual compatible package set must be resolved |
+| VDR user/group | vdr/vdr, UID/GID 666 declared upstream; use package-created identity and verify, do not renumber existing users |
+| Home / config | /home/vdr, /etc/vdr, /var/lib/vdr per upstream; preserve actual links and locations |
+| Recordings | /srv/vdr/video default; preserve existing mounts and operator-selected path, export actual recdir |
+| Media | /srv/audio, /srv/video, /srv/picture, /srv/files, /srv/backups defaults; existing paths take priority |
+| Plugins | package management and vdrctl, /etc/vdr/conf.avail and conf.d convention; no duplicate VDR service |
+| Services | systemd; use distinct names for Suite-owned drop-ins, inventory files changed by each provisioner |
+| Repositories | upstream defaults resolute-main and vdr-2.8.1; Suite candidate vdr-2.8.3 and Suite PPA; resolve actual ABI and explicit overrides before applying either profile |
+| Audio/output | upstream has selected_frontend, vdr_output_plugin, vaapivideo_audio_output; first Suite Intel target vaapivideo + SuiteOSD, reported working by maintainer; classic profile selects tested output |
+| Remote | upstream LIRC/eventlircd, Suite may select usbkbd; avoid duplicate key events and preserve mappings |
+| Web | upstream yavdr-wfe uses nginx; design distinct includes/routes/ports to allow both web frontends |
+
+## Why an unmodified playbook rerun is not a migration
+
+Upstream role vdr stops VDR, writes recording/TTY/instance config and /etc/default/vdr, forcibly templates keymacros.conf, scr.conf and diseqc.conf, changes wait-for-dvb instances and writes service drop-ins. remote.conf and optional channel download use force:false, but that does not protect all VDR state. HTPC playbook also sets Xorg, PipeWire, remote, desktop, network shares, grub and nginx. Output role changes active plugins. Shared filenames and hardware ownership need a defined handover, not two competing provisioners.
+
+## Proposed switching workflow (not implemented)
+
+1. Read-only inventory of distro, packages/origins/ABI, installed plugins, active recording/timer activity, mounts, VDR config and services, input/output owners, Suite services and web routes. Show proposed changes and maintenance impact.
+2. Preserve configuration and existing Suite data with a scoped migration backup and recovery plan; retain recording/media mounts and contents. Export actual host settings into yaVDR host_vars/localhost (VDR paths/identity, output, plugins, PPA selection and DVB). Do not publish credentials or invent settings.
+3. At operator-selected maintenance time, hand over only the host/frontend resources managed by the previous profile. Keep independent Suite components by default. Change output/remote configuration in a controlled manner, never activate two primary output or competing input paths.
+4. Use the verified upstream yaVDR playbook or our shared Suite provisioning, as appropriate; resolve dependencies first, and document file collisions. Verify VDR, recordings/timers, input/output, web services, Suite add-ons and recovery. No automatic purge, reformat or distribution reinstall.
+5. Reverse direction using equivalent inventory and ownership handover; restore only previously recorded relevant configuration. Document limits for incompatible releases or ABI changes rather than promise arbitrary downgrade safety.
+
+Proposed UX: a future migration assistant offering "Switch to classic yaVDR (keep Suite)", "Switch to VDR-Suite OS", and explicit optional Suite removal. No automatic switch or claim of current support. Plan command names and implementation in later phases.
+
+## Acceptance
+
+See testing.md. Test both directions on disposable snapshots first, then real Intel DVB/HDMI/IR hardware. Keep one coherent ABI, preservation of media and native state, no unexplained package removals, no duplicate primary output or input, independent web frontend and addon data preserved. A successful fresh install alone does not demonstrate migration support.

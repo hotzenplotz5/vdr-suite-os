@@ -8,15 +8,19 @@ Early development (OS.0). No supported installer, ISO or production deployment i
 
 ## Profiles
 
-- **HTPC:** VDR, SuiteOSD, a suitable local output plugin, web frontend, remote control and integrated media features.
+- **HTPC:** VDR, SuiteOSD, vaapivideo as the first Intel output target, web frontend, remote control and integrated media features.
 - **Server:** VDR and Suite web/backend services, without local TV output or a desktop stack.
 
-Both profiles are intended to install the supported Suite add-ons by default; activation uses existing Suite configuration and authorization flows. HbbTV and hardware-specific packages depend on verified packaging and capabilities.
+Both profiles deliver the complete set of released, supported VDR-Suite add-ons by default, not a reduced edition or an optional shopping list. Activation and initial configuration use existing Suite flows; installation must not start media jobs automatically. Unreleased or not yet distributable components are tracked explicitly. The HTPC profile additionally includes native TV features such as MP3, Image and HbbTV once compatible packages are distributable.
+
+Compatibility with yaVDR-Ansible is an explicit design goal: retain the common Ubuntu/VDR package and data conventions, and support switching to classic yaVDR without reinstalling Ubuntu or moving recordings, subject to tested package compatibility. This migration is not implemented yet.
 
 ## Development
 
 - [Architecture](docs/architecture.md)
 - [Dependency audit](docs/dependency-audit.md)
+- [yaVDR compatibility and migration](docs/yavdr-compatibility.md)
+- [Hardware and remote audit](docs/hardware-remote-audit.md)
 - [Roadmap](docs/roadmap.md)
 - [Acceptance and test plan](docs/testing.md)
 - [Package inventory](profiles/packages.json)

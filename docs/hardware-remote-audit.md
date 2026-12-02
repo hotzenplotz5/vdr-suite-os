@@ -40,3 +40,7 @@ First hardware target: IRMP STM32 1209:4444, plus ordinary USB keyboard. Test ac
 ## Output stack candidate
 
 Evaluate [vaapivideo](https://github.com/dnehring7/vdr-plugin-vaapivideo) alongside existing softhddevice, especially for Intel DRM/VAAPI without X11. Upstream README advertises direct DRM/ALSA; source, package availability and SuiteOSD/HbbTV compatibility not yet reviewed in this slice. No output-plugin selection is finalized. Headless profile requires no local remote/output stack.
+
+## Maintainer update (2026-12-02)
+
+vaapivideo already works with SuiteOSD on the maintainer's existing VDR, per report. Promote to first Intel HTPC target, retain softhddevice as an alternative. This is reported integration evidence, not an OS installation test or a recorded exact package version. yaVDR-Ansible devel group_vars/all also exposes vaapivideo_audio_output (default pipewire according to comment); verify actual routing and HbbTV acceptance on the target stack.

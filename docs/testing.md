@@ -17,3 +17,7 @@ No runtime tests have been executed in OS.0. Use disposable Ubuntu 26.04 amd64 V
 | ISO vs online | equivalent resulting profile, package origins, config and service topology |
 
 Record exact commit, package versions, VM image/hardware, redacted logs and pass/fail/not-run. CI checks cannot substitute for physical TV/DVB tests.
+
+## Interoperability acceptance
+
+Use disposable VM snapshots and later designated hardware. Validate Suite OS -> classic yaVDR, classic yaVDR -> Suite OS, and a second round trip with one VDR instance. Verify channels, timers, recording paths and content, remote mappings, Suite addon config and database, package origins/ABI, ownership, output and input services, nginx route coexistence, and rollback after partial failure. Confirm all released supported Suite add-ons are installed in both profiles. No migration or runtime tests performed yet.
