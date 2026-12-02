@@ -1,0 +1,109 @@
+#!/usr/bin/python3
+"""Open native SuiteOSD Home once at HTPC startup via VDR's own SVDRP command."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import time
+
+TOOLS = Path(__file__).resolve().parent
+STATE = Path("/var/lib/vdr-suite-os")
+PORT = 6419
+
+
+def tool(name):
+    try:
+        p = subprocess.run([str(TOOLS / ("vdr-suite-os-" + name))],
+                           capture_output=True, text=True, timeout=15, check=False)
+        data = json.loads(p.stdout)
+        return data if p.returncode == 0 and isinstance(data, dict) else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
+
+
+def inspect(root=Path("/"), state=STATE, runner=tool):
+    root, state = Path(root), Path(state)
+    if os.path.lexists(root / "etc/yavdr/autoinstalled"):
+        return "existing-yavdr-preserved"
+    if runner("status").get("installed_profile_packages") != ["vdr-suite-os-htpc"]:
+        return "htpc-profile-not-selected"
+    if not (state / "native-prepare-completed.json").is_file():
+        return "native-preparation-not-completed"
+    tv = runner("tv")
+    if (tv.get("status_query", {}).get("returncode") != 0
+            or tv.get("plugin_states", {}).get("suiteosd") not in ("enabled", "static")
+            or tv.get("plugin_states", {}).get("vaapivideo") not in ("enabled", "static")
+            or tv.get("plan", {}).get("static_output_conflicts")
+            or any(c[1] == "disable" for c in tv.get("plan", {}).get("commands", []))):
+        return "native-output-not-established"
+    return "native-home-candidate"
+
+
+def reply(stream):
+    """Read the SVDRP final response code, including multiline responses."""
+    for _ in range(128):
+        line = stream.readline(4097)
+        if not line or len(line) > 4096 or not line.endswith(b"\n"):
+            raise ValueError("invalid or incomplete SVDRP response")
+        m = re.match(rb"^([0-9]{3})([- ])", line)
+        if not m:
+            raise ValueError("invalid SVDRP response")
+        if m.group(2) == b" ":
+            return int(m.group(1))
+    raise ValueError("unterminated SVDRP response")
+
+
+def open_home(port=PORT, connect=socket.create_connection, clock=time.monotonic,
+              sleep=time.sleep):
+    # Retry connection establishment only during startup. Never repeat a menu
+    # request after it was sent, even if its response was lost.
+    deadline = clock() + 8
+    while True:
+        try:
+            sock = connect(("127.0.0.1", port), timeout=1)
+            break
+        except OSError:
+            if clock() >= deadline:
+                return {"status": "svdrp-unavailable"}
+            sleep(0.25)
+    requested = False
+    try:
+        with sock:
+            sock.settimeout(2)
+            with sock.makefile("rb") as stream:
+                greeting = reply(stream)
+                if greeting != 220:
+                    return {"status": "svdrp-greeting-rejected", "code": greeting}
+                requested = True
+                sock.sendall(b"PLUG suiteosd MAIN\r\n")
+                code = reply(stream)
+                return {"status": "home-request-accepted" if code == 250 else "home-request-rejected",
+                        "code": code,
+                        "note": "Accepted means VDR queued the native menu call, not that it rendered."}
+    except (OSError, ValueError):
+        return {"status": "home-request-outcome-unknown" if requested else "svdrp-response-unavailable"}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--port", type=int, default=PORT)
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("invalid SVDRP port")
+    proposal = inspect()
+    report = {"schema_version": 1, "proposal": proposal}
+    if args.apply and proposal == "native-home-candidate":
+        report.update(open_home(args.port))
+    else:
+        report["status"] = proposal
+    print(json.dumps(report, indent=2))
+    # Home is an optional presentation step, never a VDR startup dependency.
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

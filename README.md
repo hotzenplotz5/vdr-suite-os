@@ -57,3 +57,5 @@ Development 0.1~dev8 adds [native HTPC preparation before VDR starts](docs/nativ
 Development 0.1~dev9 adds [IRMP/eventlircd remote preparation](docs/remote-prepare.md) before VDR starts, using existing input services and preserving configured routes.
 
 Development 0.1~dev10 adds [conservative HDMI audio preparation](docs/av-prepare.md) in the existing vaapivideo configuration before VDR starts.
+
+Development 0.1~dev11 adds [native SuiteOSD Home startup](docs/home-startup.md) for the prepared HTPC profile using VDR's existing menu dispatch.

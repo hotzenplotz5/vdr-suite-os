@@ -1,3 +1,10 @@
+vdr-suite-os (0.1~dev11) UNRELEASED; urgency=medium
+
+  * Request native SuiteOSD Home once after HTPC VDR startup.
+  * Reuse VDR SVDRP plugin main-menu dispatch without simulated keys.
+
+ -- VDR-Suite OS contributors <noreply@github.com>  Wed, 02 Dec 2026 07:30:00 +0100
+
 vdr-suite-os (0.1~dev10) UNRELEASED; urgency=medium
 
   * Add conservative HDMI audio selection in the existing vaapivideo section.

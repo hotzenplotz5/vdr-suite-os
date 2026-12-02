@@ -1,0 +1,10 @@
+[Unit]
+Description=Open native VDR-Suite Home on HTPC startup
+After=vdr.service
+ConditionPathExists=/usr/bin/vdr-suite-os-home
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vdr-suite-os-home --apply
+TimeoutStartSec=90
+RemainAfterExit=yes

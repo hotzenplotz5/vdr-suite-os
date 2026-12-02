@@ -58,3 +58,5 @@ jobs:
           test -f /tmp/suite-os-htpc-package/usr/lib/systemd/system/vdr-suite-os-remote-prepare.service
           /tmp/suite-os-package/usr/bin/vdr-suite-os-av
           test -f /tmp/suite-os-htpc-package/usr/lib/systemd/system/vdr-suite-os-av-prepare.service
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-home
+          test -f /tmp/suite-os-htpc-package/usr/lib/systemd/system/vdr-suite-os-home.service

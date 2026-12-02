@@ -11,3 +11,4 @@ bin/vdr-suite-os-web usr/bin/
 bin/vdr-suite-os-native-prepare usr/bin/
 bin/vdr-suite-os-remote usr/bin/
 bin/vdr-suite-os-av usr/bin/
+bin/vdr-suite-os-home usr/bin/

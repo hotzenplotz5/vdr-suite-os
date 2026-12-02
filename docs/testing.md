@@ -43,3 +43,5 @@ Native preparation tests cover group append/readback, additive TV mode, existing
 Remote fixtures use a real temporary Unix socket plus mocked package and service observations; cover existing LIRC settings, input plugins, conflicting services, classic yaVDR, headless profile, missing IRMP, absent socket, preserved key mappings and rerun. CI inspects the packaged unit and executes read-only mode; no real key event or service lifecycle acceptance.
 
 AV fixtures test unique stable ALSA selection, multiple displays/PCMs/GPUs, invalid ELD, existing arguments, duplicate sections, preserved symlink and other sections, classic yaVDR, server and user removal. CI executes read-only diagnostics and inspects the packaged unit. No real playback or VPP test is claimed.
+
+Home startup tests exercise the native profile selection, preservation of classic yaVDR, SVDRP response parsing, exact loopback native command, uncertain/rejected responses without repeated calls, and unit ordering. Real VDR menu dispatch and TV visibility require actual integration testing. CI extracts the unit and runs the read-only helper.
