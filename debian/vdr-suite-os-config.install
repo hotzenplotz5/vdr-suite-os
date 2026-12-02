@@ -14,3 +14,4 @@ bin/vdr-suite-os-av usr/bin/
 bin/vdr-suite-os-home usr/bin/
 systemd/vdr-suite-os-first-boot@htpc.service usr/lib/systemd/system/
 systemd/vdr-suite-os-first-boot@server.service usr/lib/systemd/system/
+bin/vdr-suite-os-migrate usr/bin/

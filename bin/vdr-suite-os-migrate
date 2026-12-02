@@ -1,0 +1,173 @@
+#!/usr/bin/python3
+"""Read-only migration inventory for classic yaVDR and VDR-Suite OS."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+
+TOOLS = Path(__file__).resolve().parent
+TARGETS = ("classic-yavdr", "suite-htpc", "suite-server")
+PATHS = (
+    "/etc/yavdr/autoinstalled", "/etc/vdr", "/etc/vdr/conf.avail",
+    "/etc/vdr/conf.d", "/etc/default/vdr", "/var/lib/vdr", "/home/vdr",
+    "/etc/vdr-suite", "/var/lib/vdr-suite", "/var/lib/vdr-suite/vdr-suite.db",
+    "/etc/systemd/system/vdr.service.d",
+    "/usr/lib/systemd/system/vdr.service.d/30-vdr-suite-os-htpc.conf",
+    "/etc/nginx/sites-enabled", "/etc/lirc", "/etc/eventlircd.d",
+    "/etc/fstab", "/srv/vdr/video", "/srv/audio", "/srv/video",
+    "/srv/picture", "/srv/files", "/srv/backups",
+)
+NATIVE_CONFIG = ("channels.conf", "timers.conf", "setup.conf", "remote.conf",
+                 "keymacros.conf", "scr.conf", "diseqc.conf", "svdrphosts.conf",
+                 "sources.conf", "commands.conf", "reccmds.conf")
+UNITS = ("vdr.service", "vdr-suite-daemon.service", "vdr-suite-backend-agent.service",
+         "vdr-suite-first-run.service", "vdr-suite-os-first-boot@htpc.service",
+         "vdr-suite-os-first-boot@server.service", "vdr-suite-os-native-prepare.service",
+         "vdr-suite-os-remote-prepare.service", "vdr-suite-os-av-prepare.service",
+         "vdr-suite-os-home.service", "eventlircd.service", "lircd.service",
+         "lircd2uinput.service", "yavdr-frontend.service", "nginx.service")
+ABI = re.compile(r"\bvdr-abi-[a-zA-Z0-9.+~-]+\b")
+
+
+def run(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=20,
+                           check=False, env={**os.environ, "LC_ALL": "C"})
+        return p.returncode, p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ""
+
+
+def package_inventory(raw):
+    packages = {}
+    for line in raw.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 5:
+            continue
+        name, status, version, provides, depends = fields
+        base = name.split(":")[0]
+        if status != "installed" or not (base == "vdr" or
+                base.startswith(("vdr-", "yavdr-")) or base in
+                ("nginx", "eventlircd", "lirc", "lircd2uinput", "cefbrowser", "remotetranscode")):
+            continue
+        packages[name] = {"version": version,
+                          "abi_provides": sorted(set(ABI.findall(provides))),
+                          "abi_depends": sorted(set(ABI.findall(depends)))}
+    provided = {abi for name, row in packages.items()
+                if name.split(":")[0] == "vdr" for abi in row["abi_provides"]}
+    mismatches = {name: row["abi_depends"] for name, row in packages.items()
+                  if row["abi_depends"] and provided and
+                  not provided.intersection(row["abi_depends"])}
+    return {"installed": packages, "vdr_abi_provides": sorted(provided),
+            "potential_abi_mismatches": mismatches,
+            "note": "Metadata observations only; no dependency resolution or source-origin proof."}
+
+
+def file_info(root, name):
+    path = Path(root) / name.lstrip("/")
+    try:
+        st = path.lstat()
+        result = {"exists": True, "mode": oct(stat.S_IMODE(st.st_mode)),
+                  "uid": st.st_uid, "gid": st.st_gid}
+        if stat.S_ISLNK(st.st_mode):
+            result.update(kind="symlink", target=os.readlink(path))
+        elif stat.S_ISDIR(st.st_mode):
+            result["kind"] = "directory"
+        elif stat.S_ISREG(st.st_mode):
+            result["kind"] = "file"
+            result["size"] = st.st_size
+        else:
+            result["kind"] = "other"
+        return result
+    except FileNotFoundError:
+        return {"exists": False}
+    except OSError:
+        return {"exists": None, "error": "metadata unavailable"}
+
+
+def helper(name, runner):
+    rc, raw = runner([str(TOOLS / ("vdr-suite-os-" + name))])
+    try:
+        data = json.loads(raw)
+        if rc != 0 or not isinstance(data, dict):
+            return {}
+        return data
+    except (ValueError, TypeError):
+        return {}
+
+
+def observe(target, runner=run, root=Path("/")):
+    rc, raw = runner(["dpkg-query", "-W",
+                      "-f=${binary:Package}\t${db:Status-Status}\t${Version}\t${Provides}\t${Depends}\n"])
+    pkg = package_inventory(raw) if rc == 0 else package_inventory("")
+    pkg["query_returncode"] = rc
+    names = {name.split(":")[0] for name in pkg["installed"]}
+    profiles = sorted(names.intersection(("vdr-suite-os-htpc", "vdr-suite-os-server")))
+    paths = helper("configure", runner).get("vdr_paths", {})
+    tv = helper("tv", runner)
+    metadata = {p: file_info(root, p) for p in PATHS}
+    config_dirs = {"/etc/vdr", "/var/lib/vdr", "/home/vdr"}
+    candidate = paths.get("configuration", {}).get("candidate")
+    if isinstance(candidate, str) and candidate.startswith("/"):
+        config_dirs.add(candidate)
+    for folder in sorted(config_dirs):
+        for name in NATIVE_CONFIG:
+            p = folder.rstrip("/") + "/" + name
+            metadata[p] = file_info(root, p)
+    units = {}
+    for name in UNITS:
+        code, output = runner(["systemctl", "show", name,
+                               "-p", "LoadState", "-p", "ActiveState",
+                               "-p", "UnitFileState", "-p", "SubState"])
+        # Never emit ExecStart, Environment, logs or credentials.
+        units[name] = {"returncode": code,
+                       "state": {key: value for line in output.splitlines()
+                                 for key, sep, value in [line.partition("=")]
+                                 if sep and key in ("LoadState", "ActiveState",
+                                                    "UnitFileState", "SubState")}}
+    code, raw = runner(["id", "-u", "vdr"])
+    uid = int(raw.strip()) if code == 0 and raw.strip().isdecimal() else None
+    code, raw = runner(["id", "-g", "vdr"])
+    gid = int(raw.strip()) if code == 0 and raw.strip().isdecimal() else None
+    code, raw = runner(["findmnt", "--json", "--list", "--output", "TARGET,FSTYPE"])
+    mounts = []
+    if code == 0:
+        try:
+            mounts = [{"target": item.get("target"), "fstype": item.get("fstype")}
+                      for item in json.loads(raw).get("filesystems", [])
+                      if isinstance(item, dict)]
+        except (ValueError, TypeError, AttributeError):
+            code = None
+    classic = metadata["/etc/yavdr/autoinstalled"]["exists"]
+    # Package installation and a classic marker can coexist. Neither proves
+    # actual active frontend ownership, so retain both facts rather than guess.
+    return {"schema_version": 1, "mode": "read-only", "target": target,
+            "status": "migration-inventory", "classic_marker_present": classic,
+            "installed_profiles": profiles, "packages": pkg,
+            "vdr_identity": {"uid": uid, "gid": gid},
+            "vdr_paths": paths, "plugin_states": tv.get("plugin_states", {}),
+            "services": units, "paths": metadata,
+            "mount_inventory": {"returncode": code, "mounts": mounts},
+            "recording_activity": "not verified; inspect active recordings/timers before maintenance",
+            "next_steps": [
+                "Preserve native configuration and Suite state, including symlink targets and consistent database backup.",
+                "Resolve actual signed package candidates and VDR ABI before changing packages.",
+                "Export observed host settings and review upstream-owned file changes.",
+                "Hand over frontend/input ownership at an operator-selected maintenance time.",
+                "Verify single VDR instance, media paths, Suite services and recovery.",
+            ],
+            "note": "Inventory only. No package, service, configuration, mount or media changes. No migration or backup has been performed."}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", choices=TARGETS, required=True)
+    args = parser.parse_args()
+    print(json.dumps(observe(args.target), indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 # yaVDR-Ansible compatibility and reversible migration
 
-Status: maintainer-approved direction, design only (2026-12-02). No migration command is implemented or supported yet.
+Status: OS.9 initial read-only inventory implemented (2026-12-02). Actual switch and recovery remain under development.
 
 ## Shared foundation, separate ownership
 
@@ -28,7 +28,7 @@ VDR-Suite OS is a complete appliance, not a replacement for the yaVDR ecosystem.
 
 Upstream role vdr stops VDR, writes recording/TTY/instance config and /etc/default/vdr, forcibly templates keymacros.conf, scr.conf and diseqc.conf, changes wait-for-dvb instances and writes service drop-ins. remote.conf and optional channel download use force:false, but that does not protect all VDR state. HTPC playbook also sets Xorg, PipeWire, remote, desktop, network shares, grub and nginx. Output role changes active plugins. Shared filenames and hardware ownership need a defined handover, not two competing provisioners.
 
-## Proposed switching workflow (not implemented)
+## Switching workflow (inventory implemented, handover pending)
 
 1. Read-only inventory of distro, packages/origins/ABI, installed plugins, active recording/timer activity, mounts, VDR config and services, input/output owners, Suite services and web routes. Show proposed changes and maintenance impact.
 2. Preserve configuration and existing Suite data with a scoped migration backup and recovery plan; retain recording/media mounts and contents. Export actual host settings into yaVDR host_vars/localhost (VDR paths/identity, output, plugins, PPA selection and DVB). Do not publish credentials or invent settings.
@@ -41,3 +41,7 @@ Proposed UX: a future migration assistant offering "Switch to classic yaVDR (kee
 ## Acceptance
 
 See testing.md. Test both directions on disposable snapshots first, then real Intel DVB/HDMI/IR hardware. Keep one coherent ABI, preservation of media and native state, no unexplained package removals, no duplicate primary output or input, independent web frontend and addon data preserved. A successful fresh install alone does not demonstrate migration support.
+
+## OS.9 initial inventory
+
+`vdr-suite-os-migrate --target classic-yavdr`, `--target suite-htpc` or `--target suite-server` report installed package versions, ABI metadata, coexisting classic marker and Suite profiles, observed native configuration/recording paths, VDR account IDs, plugin states, service states, mount targets/types and scoped file metadata including symlinks. No file contents, mount source/options, unit environment, credentials, or raw diagnostic stderr are exported. No new service, package, mount or config changes are requested. Active recording/timer activity and actual package origins are not yet established. ABI alternatives are only metadata observations, not an APT solver. Source contract rechecked against yaVDR-Ansible 7abb08a4937fc1a2cb08dd6c7f7de2a223132d9e group_vars/all, roles/vdr/tasks/main.yml and roles/set-output-plugin/tasks/main.yml. Upstream overwrites keymacros, SCR, DiSEqC and service config; next implement a scoped private backup with consistent Suite DB backup and reversible ownership handover. No automatic upstream playbook invocation, no migration claim.
