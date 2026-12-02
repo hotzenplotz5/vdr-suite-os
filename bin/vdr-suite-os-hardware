@@ -1,0 +1,110 @@
+#!/usr/bin/python3
+"""Read-only Linux hardware inventory and profile suggestions for Suite OS."""
+import argparse
+import json
+from pathlib import Path
+import re
+
+PCI_GPU_CLASSES = {"0300", "0302", "0380"}
+GPU_VENDORS = {"0x8086": "intel", "0x1002": "amd", "0x10de": "nvidia"}
+IRMP_IDS = {"1209:4444", "16c0:27d9"}
+
+
+def read(path):
+    try:
+        return path.read_text(errors="replace").strip()
+    except OSError:
+        return None
+
+
+def children(path):
+    try:
+        return sorted(path.iterdir(), key=lambda p: p.name)
+    except OSError:
+        return []
+
+
+def driver(path):
+    link = path / "driver"
+    try:
+        return link.resolve(strict=True).name if link.is_symlink() else None
+    except (OSError, RuntimeError):
+        return None
+
+
+def inventory(sys_root=Path("/sys"), dev_root=Path("/dev"), proc_root=Path("/proc")):
+    gpus, pci_dvb, usb_irmp, connectors, inputs, dvb = [], [], [], [], [], []
+    for path in children(sys_root / "bus/pci/devices"):
+        cls = read(path / "class") or ""
+        vendor = read(path / "vendor")
+        item = {"address": path.name, "vendor": vendor, "device": read(path / "device"),
+                "driver": driver(path), "class": cls}
+        if cls.removeprefix("0x")[:4] in PCI_GPU_CLASSES:
+            gpus.append({**item, "vendor_family": GPU_VENDORS.get(vendor, "other")})
+        if cls.removeprefix("0x")[:4] in {"0480", "0400"}:
+            pci_dvb.append(item)
+    for path in children(sys_root / "bus/usb/devices"):
+        vendor, product = read(path / "idVendor"), read(path / "idProduct")
+        if vendor and product and f"{vendor}:{product}".lower() in IRMP_IDS:
+            usb_irmp.append({"sysfs_name": path.name, "usb_id": f"{vendor}:{product}".lower()})
+    for path in children(sys_root / "class/drm"):
+        if re.fullmatch(r"card\d+-.+", path.name):
+            status = read(path / "status")
+            if status is not None:
+                connectors.append({"name": path.name, "status": status,
+                                   "modes": (read(path / "modes") or "").splitlines()})
+    drm_nodes = [path.name for path in children(dev_root / "dri")
+                 if re.fullmatch(r"(card|renderD)\d+", path.name)]
+    for adapter in children(dev_root / "dvb"):
+        if re.fullmatch(r"adapter\d+", adapter.name):
+            nodes = [p.name for p in children(adapter)]
+            dvb.append({"adapter": adapter.name, "frontends": [n for n in nodes
+                        if re.fullmatch(r"frontend\d+", n)], "nodes": nodes})
+    for path in children(sys_root / "class/input"):
+        if re.fullmatch(r"event\d+", path.name):
+            device = path / "device"
+            inputs.append({"event": path.name, "name": read(device / "name"),
+                           "vendor": read(device / "id/vendor"),
+                           "product": read(device / "id/product"),
+                           "node_present": (dev_root / "input" / path.name).exists()})
+    return {"gpus": gpus, "pci_multimedia_candidates": pci_dvb,
+            "drm_nodes": drm_nodes, "display_connectors": connectors,
+            "dvb_adapters": dvb, "irmp_usb": usb_irmp, "input_events": inputs,
+            "alsa_cards": read(proc_root / "asound/cards"),
+            "alsa_pcm": read(proc_root / "asound/pcm")}
+
+
+def suggest(facts, profile):
+    result = {"profile": profile, "output_candidate": None, "remote_candidates": [],
+              "notes": ["Discovery does not configure drivers, permissions or services.",
+                        "Device presence does not prove decode, tuning or audio capability."]}
+    if profile == "server":
+        result["notes"].append("Headless profile requests no local output or remote.")
+        return result
+    intel = any(g["vendor_family"] == "intel" for g in facts["gpus"])
+    if intel:
+        result["output_candidate"] = "vdr-plugin-vaapivideo"
+        result["notes"].append("Intel-first output candidate; validate DRM access and VAAPI.")
+    else:
+        result["notes"].append("No Intel GPU identified; choose output after hardware review.")
+    if facts["irmp_usb"]:
+        result["remote_candidates"].append("existing yaVDR IRMP/LIRC route")
+        result["notes"].append("IRMP USB detected; verify firmware/input mode before changing route.")
+    if facts["input_events"]:
+        result["remote_candidates"].append("vdr-plugin-usbkbd (evaluation only)")
+    if not any(a["frontends"] for a in facts["dvb_adapters"]):
+        result["notes"].append("No local DVB frontend node detected; network tuners remain possible.")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=("htpc", "server"), default="htpc")
+    args = parser.parse_args()
+    facts = inventory()
+    print(json.dumps({"schema_version": 1, "hardware": facts,
+                      "suggestions": suggest(facts, args.profile)}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

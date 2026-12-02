@@ -22,11 +22,15 @@ jobs:
       - name: Inspect built packages
         run: |
           set -eu
+          version=$(dpkg-parsechangelog -S Version)
           for pkg in common config htpc server; do
-            deb="../vdr-suite-os-${pkg}_0.1~dev1_all.deb"
+            deb="../vdr-suite-os-${pkg}_${version}_all.deb"
             dpkg-deb --info "$deb"
             dpkg-deb --contents "$deb"
           done
           mkdir -p /tmp/suite-os-package
-          dpkg-deb -x ../vdr-suite-os-config_0.1~dev1_all.deb /tmp/suite-os-package
+          dpkg-deb -x "../vdr-suite-os-config_${version}_all.deb" /tmp/suite-os-package
           /tmp/suite-os-package/usr/bin/vdr-suite-os-status
+
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-hardware --profile htpc
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-hardware --profile server

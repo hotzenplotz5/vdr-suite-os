@@ -17,3 +17,5 @@ Build in an isolated packaging environment with debhelper:
 This builds local .deb files without fetching or installing runtime dependencies. CI performs offline unit tests and inspects the actual package metadata and contents. Do not equate this with a working Resolute installation.
 
 Future configuration work: detect existing VDR and data paths, configure fresh hosts idempotently, use native package configuration and bounded systemd/first-run actions rather than a nested apt invocation from postinst; preserve yaVDR interoperability. APT transaction alone must not trigger arbitrary destructive changes or automatic media jobs. No host configuration or migration implemented in this slice.
+
+The config package now also installs vdr-suite-os-hardware, a read-only sysfs/devfs/procfs inventory with explicit HTPC/server suggestions. It recognizes Intel/AMD/NVIDIA PCI GPU families, DRM nodes and display connector status/modes, local DVB frontend nodes, IRMP USB IDs, Linux input events and ALSA cards/PCM. It does not configure or open devices, infer hardware functionality, or select a remote route automatically. See [hardware discovery](hardware-discovery.md).
