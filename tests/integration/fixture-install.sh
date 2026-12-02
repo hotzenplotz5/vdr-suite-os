@@ -61,9 +61,20 @@ if [ "$scenario" = upgrade ]; then
     systemctl --root=/ disable "vdr-suite-os-first-boot@$profile.service"
     test ! -L "$unit"
     apt_fixture install -y --no-install-recommends "$profile_pkg" vdr-suite-os-common vdr-suite-os-config
-    test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev12'
-    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-common)" = '0.1~dev12'
-    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-config)" = '0.1~dev12'
+    # Read the expected version from the actual current fixture build.
+    current_debs=()
+    for deb in /fixture/"$profile_pkg"_*_all.deb; do
+        if [ "$(dpkg-deb -f "$deb" Version)" != '0.1~dev10' ]; then
+            current_debs+=("$deb")
+        fi
+    done
+    test "${#current_debs[@]}" -eq 1
+    expected_version="$(dpkg-deb -f "${current_debs[0]}" Version)"
+    dpkg --compare-versions "$expected_version" gt '0.1~dev10'
+    for package in "$profile_pkg" vdr-suite-os-common vdr-suite-os-config; do
+        test "$(dpkg-query -W -f='${Version}' "$package")" = "$expected_version"
+    done
+    echo "UPGRADE_VERSION_VERIFIED $expected_version"
     test ! -L "$unit"
     echo "UPGRADE_DISABLED_INSTANCE_PRESERVED"
     # Restore the deliberately disabled test instance before normal assertions.
