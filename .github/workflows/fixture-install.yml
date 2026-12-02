@@ -1,0 +1,40 @@
+name: Isolated APT fixture install
+on:
+  push:
+    paths:
+      - 'debian/**'
+      - 'bin/**'
+      - 'systemd/**'
+      - 'profiles/**'
+      - 'tests/**'
+      - 'tools/**'
+      - '.github/workflows/fixture-install.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: htpc
+            scenario: fresh
+          - profile: server
+            scenario: fresh
+          - profile: htpc
+            scenario: classic
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential debhelper dpkg-dev
+      - run: dpkg-buildpackage -us -uc -b
+      - name: Create temporary local test archive
+        run: |
+          python3 tools/build_fixture_archive.py --source .. --archive /tmp/suite-fixture --version "$(dpkg-parsechangelog -S Version)"
+      - name: Install and exercise profile in disposable Ubuntu container
+        run: |
+          docker run --rm --pull always \
+            -v /tmp/suite-fixture:/fixture:ro \
+            -v "$PWD/tests/integration/fixture-install.sh:/fixture-install.sh:ro" \
+            ubuntu:26.04 bash /fixture-install.sh ${{ matrix.profile }} ${{ matrix.scenario }}
