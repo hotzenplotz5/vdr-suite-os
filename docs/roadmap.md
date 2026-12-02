@@ -9,7 +9,7 @@
 | OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | in progress; HTPC-only automatic pre-VDR preparation, additive plugins, device groups and IRMP/eventlircd and conservative HDMI audio configuration and native Home startup request; physical runtime pending |
 | OS.5 | Full released add-on bundle and supported first-run activation | in progress; existing Suite service integration and package diagnostics; runtime acceptance pending |
 | OS.6 | Guided initial configuration and diagnostics | in progress; package-triggered first-boot baseline, shared setup and explicit TLS site configuration |
-| OS.7 | VM install, upgrade, rerun and failure tests; real hardware acceptance | in progress; APT fixture install/remove/reinstall and repaired dev10-to-dev12 upgrade verified; isolated QEMU boot matrix added, verification pending |
+| OS.7 | VM install, upgrade, rerun and failure tests; real hardware acceptance | in progress; APT fixture install/remove/reinstall and repaired dev10-to-dev12 upgrade verified; both isolated QEMU boot profiles verified at a0518dd; real multimedia acceptance pending |
 | OS.8 | Bootable ISO using the same provisioning and explicit disk selection | in progress; interactive Subiquity config and signed-source remaster tools added |
 | OS.9 | Update/recovery, yaVDR-Ansible migration in both directions and supported release matrix | planned |
 | OS.10 | First public release, documentation and reproducible evidence | planned |

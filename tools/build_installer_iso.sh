@@ -31,7 +31,10 @@ python3 "$repo/tools/render_installer.py" --profile "$profile" --output "$tmp/au
 xorriso -indev "$base" -report_el_torito plain -report_system_area plain
 # Refuse to replace an already customized installer. Base image must be an
 # original signed Ubuntu ISO. The signed digest also covers existing files.
-xorriso -osirrox on -indev "$base" -extract /md5sum.txt "$tmp/md5sum.txt"
+xorriso -osirrox on -indev "$base" -extract /md5sum.txt "$tmp/original-md5sum.txt"
+# xorriso preserves the original read-only file mode. Build a new writable
+# manifest instead of appending to the extracted ISO file.
+cat "$tmp/original-md5sum.txt" >"$tmp/md5sum.txt"
 (cd "$tmp" && md5sum ./autoinstall.yaml >>md5sum.txt)
 # Keep all original boot provisions and the original Ubuntu volume identifier.
 # Only add autoinstall.yaml and update the media checksum manifest.
