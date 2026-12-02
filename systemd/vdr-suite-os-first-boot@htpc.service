@@ -1,0 +1,15 @@
+[Unit]
+Description=VDR-Suite OS first-boot setup (htpc)
+After=local-fs.target vdr.service vdr-suite-daemon.service
+ConditionPathExists=/usr/bin/vdr-suite-os-first-boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vdr-suite-os-first-boot --profile htpc
+TimeoutStartSec=600
+StateDirectory=vdr-suite-os
+StateDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

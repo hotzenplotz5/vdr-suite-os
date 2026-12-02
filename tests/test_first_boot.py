@@ -74,6 +74,14 @@ class FirstBootTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "first-boot-htpc.json").read_text()), report)
         self.assertEqual(len(list(self.root.iterdir())), 1)
 
+    def test_concrete_units_packaged_for_helper(self):
+        manifest = (ROOT / "debian/vdr-suite-os-config.install").read_text()
+        template = (ROOT / "systemd/vdr-suite-os-first-boot@.service").read_text()
+        for profile in boot.PROFILES:
+            name = "systemd/vdr-suite-os-first-boot@" + profile + ".service"
+            self.assertIn(name + " usr/lib/systemd/system/", manifest)
+            self.assertEqual((ROOT / name).read_text(), template.replace("%i", profile))
+
     def test_profile_hooks_schedule_only_on_initial_install(self):
         for profile in boot.PROFILES:
             postinst = (ROOT / ("debian/vdr-suite-os-" + profile + ".postinst")).read_text()

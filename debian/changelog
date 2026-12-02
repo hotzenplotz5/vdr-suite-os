@@ -1,3 +1,10 @@
+vdr-suite-os (0.1~dev12) UNRELEASED; urgency=medium
+
+  * Ship explicit first-boot instance unit files for deb-systemd-helper.
+  * Test historical failed installation recovery and subsequent upgrade.
+
+ -- VDR-Suite OS contributors <noreply@github.com>  Wed, 02 Dec 2026 08:00:00 +0100
+
 vdr-suite-os (0.1~dev11) UNRELEASED; urgency=medium
 
   * Request native SuiteOSD Home once after HTPC VDR startup.

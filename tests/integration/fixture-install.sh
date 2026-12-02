@@ -40,17 +40,30 @@ other=htpc
 other_unit="/etc/systemd/system/multi-user.target.wants/vdr-suite-os-first-boot@$other.service"
 native=/usr/lib/systemd/system/vdr.service.d/30-vdr-suite-os-htpc.conf
 if [ "$scenario" = upgrade ]; then
-    apt_fixture install -y --no-install-recommends \
-        "$profile_pkg=0.1~dev10" vdr-suite-os-common=0.1~dev10 vdr-suite-os-config=0.1~dev10
+    # The unmodified historical package has a known enablement failure.
+    # Prove the failure, then supply the missing instance only in this test
+    # container so we can exercise the upgrade of a configured old package.
+    if apt_fixture install -y --no-install-recommends \
+        "$profile_pkg=0.1~dev10" vdr-suite-os-common=0.1~dev10 vdr-suite-os-config=0.1~dev10 \
+        >/tmp/historical-install.log 2>&1; then
+        echo "Historical install succeeded without compatibility repair"
+    else
+        cat /tmp/historical-install.log
+        grep -F 'unable to read vdr-suite-os-first-boot@htpc.service' /tmp/historical-install.log
+        cp /usr/lib/systemd/system/vdr-suite-os-first-boot@.service \
+           /usr/lib/systemd/system/vdr-suite-os-first-boot@htpc.service
+        dpkg --configure -a
+        echo "HISTORICAL_FIXTURE_RECOVERY_PASS"
+    fi
     test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev10'
     test -L "$unit"
     # Honor the operator's disabled unit across the upgrade.
     deb-systemd-helper disable "vdr-suite-os-first-boot@$profile.service"
     test ! -L "$unit"
     apt_fixture install -y --no-install-recommends "$profile_pkg" vdr-suite-os-common vdr-suite-os-config
-    test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev11'
-    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-common)" = '0.1~dev11'
-    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-config)" = '0.1~dev11'
+    test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev12'
+    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-common)" = '0.1~dev12'
+    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-config)" = '0.1~dev12'
     test ! -L "$unit"
     # Restore the deliberately disabled test instance before normal assertions.
     deb-systemd-helper enable "vdr-suite-os-first-boot@$profile.service"
