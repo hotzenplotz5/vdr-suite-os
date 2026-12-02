@@ -35,10 +35,12 @@ def external_dependencies(debs):
     return sorted(names)
 
 
-def build(source, archive, version):
+def build(source, archive, version, previous_version=None):
     source, archive = Path(source), Path(archive)
     archive.mkdir(parents=True, exist_ok=False)
     debs = [source / f"vdr-suite-os-{p}_{version}_all.deb" for p in PROFILES]
+    if previous_version:
+        debs += [source / f"vdr-suite-os-{p}_{previous_version}_all.deb" for p in PROFILES]
     for deb in debs:
         shutil.copy2(deb, archive / deb.name)
     names = external_dependencies(debs)
@@ -66,8 +68,9 @@ def main():
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--previous-version")
     args = parser.parse_args()
-    build(args.source, args.archive, args.version)
+    build(args.source, args.archive, args.version, args.previous_version)
 
 
 if __name__ == "__main__":

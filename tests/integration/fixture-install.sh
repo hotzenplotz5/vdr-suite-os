@@ -6,7 +6,7 @@ test -f /fixture/FIXTURE-ONLY
 profile="$1"
 scenario="$2"
 case "$profile:$scenario" in
-    htpc:fresh|server:fresh|htpc:classic) ;;
+    htpc:fresh|server:fresh|htpc:classic|htpc:upgrade) ;;
     *) echo "Unsupported fixture scenario" >&2; exit 2 ;;
 esac
 export DEBIAN_FRONTEND=noninteractive
@@ -39,7 +39,24 @@ other=htpc
 [ "$profile" = htpc ] && other=server
 other_unit="/etc/systemd/system/multi-user.target.wants/vdr-suite-os-first-boot@$other.service"
 native=/usr/lib/systemd/system/vdr.service.d/30-vdr-suite-os-htpc.conf
-apt_fixture install -y --no-install-recommends "$profile_pkg"
+if [ "$scenario" = upgrade ]; then
+    apt_fixture install -y --no-install-recommends \
+        "$profile_pkg=0.1~dev10" vdr-suite-os-common=0.1~dev10 vdr-suite-os-config=0.1~dev10
+    test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev10'
+    test -L "$unit"
+    # Honor the operator's disabled unit across the upgrade.
+    deb-systemd-helper disable "vdr-suite-os-first-boot@$profile.service"
+    test ! -L "$unit"
+    apt_fixture install -y --no-install-recommends "$profile_pkg" vdr-suite-os-common vdr-suite-os-config
+    test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev11'
+    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-common)" = '0.1~dev11'
+    test "$(dpkg-query -W -f='${Version}' vdr-suite-os-config)" = '0.1~dev11'
+    test ! -L "$unit"
+    # Restore the deliberately disabled test instance before normal assertions.
+    deb-systemd-helper enable "vdr-suite-os-first-boot@$profile.service"
+else
+    apt_fixture install -y --no-install-recommends "$profile_pkg"
+fi
 dpkg-query -W -f='${Package} ${Version} ${db:Status-Abbrev}\n' 'vdr-suite-os-*'
 test -L "$unit"
 test -e "$unit"
@@ -55,8 +72,12 @@ if [ "$profile" = htpc ]; then
     done
 else
     test ! -e "$native"
-    ! dpkg-query -W vdr-plugin-vaapivideo
-    ! dpkg-query -W cefbrowser
+    for package in vdr-plugin-vaapivideo cefbrowser; do
+        if dpkg-query -W -f='${db:Status-Abbrev}' "$package" 2>/dev/null | grep -q '^ii'; then
+            echo "Unexpected native package in server profile: $package" >&2
+            exit 1
+        fi
+    done
 fi
 test "$(dpkg --audit)" = ""
 # Exercise actual installed command, not mock imports. The dummy VDR package

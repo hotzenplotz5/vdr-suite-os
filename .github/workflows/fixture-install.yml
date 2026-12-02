@@ -25,13 +25,32 @@ jobs:
             scenario: fresh
           - profile: htpc
             scenario: classic
+          - profile: htpc
+            scenario: upgrade
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y build-essential debhelper dpkg-dev
       - run: dpkg-buildpackage -us -uc -b
-      - name: Create temporary local test archive
+      - uses: actions/checkout@v4
+        if: matrix.scenario == 'upgrade'
+        with:
+          ref: 527f04d3243ab261c8dc95402e39a0d97a8250f3
+          path: previous-release
+      - name: Build exact previous source revision
+        if: matrix.scenario == 'upgrade'
+        working-directory: previous-release
         run: |
-          python3 tools/build_fixture_archive.py --source .. --archive /tmp/suite-fixture --version "$(dpkg-parsechangelog -S Version)"
+          dpkg-buildpackage -us -uc -b
+          cp ../vdr-suite-os-*_0.1~dev10_all.deb ../../
+      - name: Create temporary local test archive
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          args=()
+          if [ "$SCENARIO" = upgrade ]; then
+            args+=(--previous-version 0.1~dev10)
+          fi
+          python3 tools/build_fixture_archive.py --source .. --archive /tmp/suite-fixture --version "$(dpkg-parsechangelog -S Version)" "${args[@]}"
       - name: Install and exercise profile in disposable Ubuntu container
         run: |
           docker run --rm --pull always \

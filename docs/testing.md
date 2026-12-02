@@ -47,3 +47,5 @@ AV fixtures test unique stable ALSA selection, multiple displays/PCMs/GPUs, inva
 Home startup tests exercise the native profile selection, preservation of classic yaVDR, SVDRP response parsing, exact loopback native command, uncertain/rejected responses without repeated calls, and unit ordering. Real VDR menu dispatch and TV visibility require actual integration testing. CI extracts the unit and runs the read-only helper.
 
 OS.7 adds an isolated APT fixture-install workflow: real built OS packages, empty explicitly versioned external multimedia dependency fixtures in an ephemeral local archive, Ubuntu 26.04 container, real APT/dpkg maintainer scripts, initial profile selection, unit links, installed first-boot command, data preservation, removal/purge/reinstall. No systemd PID 1 or real multimedia packages; not a VM boot test, upgrade test or runtime proof. See [fixture installation](fixture-install.md).
+
+The fixture matrix additionally includes a real OS-package upgrade from the exact previous dev10 source to dev11, including preservation of a disabled first-boot unit. This is not a multimedia dependency upgrade test.
