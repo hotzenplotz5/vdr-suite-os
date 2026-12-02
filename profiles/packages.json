@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "target": {
+    "distribution": "ubuntu",
+    "series": "resolute",
+    "architecture": "amd64"
+  },
+  "status": "source-inventory-not-resolved",
+  "sources": [
+    {
+      "id": "ubuntu",
+      "status": "candidate"
+    },
+    {
+      "id": "seahawk",
+      "ppa": "seahawk1986-hotmail/vdr-2.8.3",
+      "status": "unverified"
+    },
+    {
+      "id": "suite",
+      "ppa": "hotzenplotz5/vdr-suite",
+      "status": "unverified"
+    }
+  ],
+  "common": {
+    "source_declared": [
+      "vdr-suite-daemon",
+      "vdr-suite-backend-agent",
+      "vdr-plugin-suitebridge",
+      "vdr-suite-addon-media-tools",
+      "vdr-suite-addon-image"
+    ],
+    "candidates": [
+      "vdr",
+      "ffmpeg",
+      "nginx",
+      "vdr-plugin-epgsearch",
+      "vdr-plugin-tvscraper",
+      "vdr-plugin-osdteletext",
+      "vdr-plugin-restfulapi"
+    ]
+  },
+  "profiles": {
+    "htpc": {
+      "candidates": [
+        "vdr-plugin-suiteosd",
+        "vdr-plugin-softhddevice",
+        "vdr-plugin-mp3",
+        "vdr-plugin-image",
+        "vdr-plugin-web",
+        "cefbrowser",
+        "remotetranscode"
+      ]
+    },
+    "server": {
+      "candidates": []
+    }
+  },
+  "conditional": [
+    "vdr-plugin-streamdev-server"
+  ],
+  "unresolved_features": [
+    "music-addon",
+    "hardware-specific output and IR",
+    "HbbTV publication",
+    "native image source",
+    "addon onboarding"
+  ],
+  "note": "Inventory only; never consume as an apt install list before resolving package availability and profile requirements."
+}

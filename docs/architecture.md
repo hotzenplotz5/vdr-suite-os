@@ -1,0 +1,26 @@
+# Architecture – OS.0
+
+## Scope and decisions
+
+Target Ubuntu Server 26.04 LTS amd64 first; not a new Linux distribution or a replacement for VDR-Suite. Native VDR remains authoritative for devices, recordings, channels and timers. Suite owns its existing control plane and media contracts. OS owns packaging composition, host provisioning, configuration, updates and recovery.
+
+Use Ansible as the proposed shared provisioning engine (evaluate existing yaVDR roles before copying); a thin online bootstrap and future Ubuntu Subiquity/autoinstall ISO call the same roles with the same profile variables. No full yaVDR installation as a hidden prerequisite. No second application backend, new media API or installer-specific fork.
+
+## Composition
+
+Ubuntu signed archives + approved Seahawk VDR PPA + Suite PPA -> resolved APT package set -> common provisioning -> HTPC or server profile -> first-run Suite setup. ISO additionally provisions the system disk; online provisioning never repartitions. Record package origin/version/ABI; prefer coherent tested snapshots for releases. Verify signed repository metadata and keys; do not use apt-key or insecure repositories.
+
+Proposed metapackages: vdr-suite-os-common, vdr-suite-os-htpc and vdr-suite-os-server. A metapackage expresses package requirements, not destructive or interactive configuration. Roles handle services, hardware, local display session and onboarding. Choose exactly one suitable primary output plugin for HTPC. Server avoids display stacks. Start with Intel VAAPI, HDMI, DVB-C and IR; AMD/NVIDIA follow evidence, not guesses.
+
+## Data and operations
+
+Separate system and media storage. Discover devices read-only and use stable identifiers for existing mounts. Never autoformat secondary disks, existing recordings or media; ISO disk selection must be explicit. Preserve existing configs and users; report conflicts before changing affected resources. Use least necessary changes, no broad chmod/chown, no blanket firewall changes. No default internet exposure of private VDR/agent ports. Use supported Suite enrollment and addon activation rather than rewriting the Suite DB or inventing approvals. Do not start shrink or imports automatically.
+
+Updates via APT; track tested VDR ABI + plugin combinations and package origins. Recovery, backups of configuration and rollback strategy are planned before public release; do not promise arbitrary downgrade safety. No unattended major distribution upgrades by this project.
+
+## Upstream references
+
+- [VDR-Suite packaging](https://github.com/hotzenplotz5/vdr-suite/blob/main/debian/control)
+- [Suite media architecture](https://github.com/hotzenplotz5/vdr-suite/blob/main/docs/adr/ADR-0053-client-playback-engine-media-adaptation-strategy.md)
+- [yaVDR Ansible](https://github.com/yavdr/yavdr-ansible) – evaluate roles for reuse and licenses; no code imported in OS.0.
+- [Ubuntu autoinstall](https://canonical-subiquity.readthedocs-hosted.com/en/latest/intro-to-autoinstall.html) – proposed ISO mechanism.
