@@ -61,3 +61,5 @@ Development 0.1~dev10 adds [conservative HDMI audio preparation](docs/av-prepare
 Development 0.1~dev11 adds [native SuiteOSD Home startup](docs/home-startup.md) for the prepared HTPC profile using VDR's existing menu dispatch.
 
 OS.7: [isolated APT fixture installation tests](docs/fixture-install.md) exercise package transactions independently of Launchpad. Fixture packages are never release artifacts.
+
+OS.7 now includes [bootable QEMU fixtures](docs/fixture-vm.md) for actual systemd ordering on Ubuntu 26.04; no release ISO or real multimedia runtime is implied.
