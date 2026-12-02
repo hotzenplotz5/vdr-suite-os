@@ -65,3 +65,5 @@ jobs:
           /tmp/suite-os-package/usr/bin/vdr-suite-os-migrate --target suite-htpc
           test -x /tmp/suite-os-package/usr/bin/vdr-suite-os-backup
           /tmp/suite-os-package/usr/bin/vdr-suite-os-backup --help
+          test -x /tmp/suite-os-package/usr/bin/vdr-suite-os-recovery
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-recovery --help
