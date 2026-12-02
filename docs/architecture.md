@@ -4,13 +4,13 @@
 
 Target Ubuntu Server 26.04 LTS amd64 first; not a new Linux distribution or a replacement for VDR-Suite. Native VDR remains authoritative for devices, recordings, channels and timers. Suite owns its existing control plane and media contracts. OS owns packaging composition, host provisioning, configuration, updates and recovery.
 
-Use Ansible as the proposed shared provisioning engine (evaluate existing yaVDR roles before copying); a thin online bootstrap and future Ubuntu Subiquity/autoinstall ISO call the same roles with the same profile variables. No full yaVDR installation as a hidden prerequisite. No second application backend, new media API or installer-specific fork.
+Use Ansible as the proposed shared provisioning engine (evaluate existing yaVDR roles before copying); standard Ubuntu APT source setup followed by the profile package and a future Ubuntu Subiquity/autoinstall ISO use the same package-managed provisioning; no dedicated bootstrap script. No full yaVDR installation as a hidden prerequisite. No second application backend, new media API or installer-specific fork.
 
 ## Composition
 
 Ubuntu signed archives + approved Seahawk VDR PPA + Suite PPA -> resolved APT package set -> common provisioning -> HTPC or server profile -> first-run Suite setup. ISO additionally provisions the system disk; online provisioning never repartitions. Record package origin/version/ABI; prefer coherent tested snapshots for releases. Verify signed repository metadata and keys; do not use apt-key or insecure repositories.
 
-Proposed metapackages: vdr-suite-os-common, vdr-suite-os-htpc and vdr-suite-os-server. A metapackage expresses package requirements, not destructive or interactive configuration. Roles handle services, hardware, local display session and onboarding. Choose exactly one suitable primary output plugin for HTPC. Server avoids display stacks. Start with Intel VAAPI, HDMI, DVB-C and IR; AMD/NVIDIA follow evidence, not guesses.
+Development packages: vdr-suite-os-common, vdr-suite-os-htpc, vdr-suite-os-server and vdr-suite-os-config (package-owned configuration foundation). A metapackage expresses package requirements, not destructive or interactive configuration. Roles handle services, hardware, local display session and onboarding. Choose exactly one suitable primary output plugin for HTPC. Server avoids display stacks. Start with Intel VAAPI, HDMI, DVB-C and IR; AMD/NVIDIA follow evidence, not guesses.
 
 ## Data and operations
 
@@ -32,3 +32,5 @@ Ship all released, supported Suite add-ons in both profiles by default, includin
 vaapivideo + SuiteOSD is the first Intel HTPC output target: maintainer reports this combination already running on their system. Exact package versions and OS-specific repeatable acceptance remain outstanding. Keep softhddevice as a compatible alternative where appropriate. No forced Xorg stack for the native profile.
 
 Maintain a common package-managed VDR foundation compatible with yaVDR-Ansible where verified, not a fork or second VDR instance. Support reversible configuration ownership handover for the host/frontend layer, with independent Suite service retention. See [yaVDR compatibility](yavdr-compatibility.md) for shared conventions, conflict audit and migration test plan.
+
+The first config package contains a read-only host status command. Do not put an entire disruptive Ansible playbook into a dpkg maintainer script; implement bounded idempotent provisioning with an appropriate post-install/first-run lifecycle, preserving existing VDR state and avoiding package-manager reentrancy. No release claims until actual installation and configuration are tested.

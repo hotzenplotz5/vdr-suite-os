@@ -48,7 +48,10 @@
       "vdr-plugin-tvscraper",
       "vdr-plugin-osdteletext",
       "vdr-plugin-restfulapi",
-      "vdrctl"
+      "vdrctl",
+      "vdr-addon-acpiwakeup",
+      "vdr-addon-lifeguard-ng",
+      "vdr-plugin-markad-ng"
     ]
   },
   "profiles": {
@@ -129,5 +132,13 @@
     "firefox",
     "openbox"
   ],
-  "exclusion_note": "Not explicitly requested by native Suite OS profile; retain if required by actual dependency closure, user choice or classic yaVDR migration. Never uninstall from existing systems automatically."
+  "exclusion_note": "Not explicitly requested by native Suite OS profile; retain if required by actual dependency closure, user choice or classic yaVDR migration. Never uninstall from existing systems automatically.",
+  "metapackages": {
+    "status": "development draft; not published or install-tested",
+    "common": "vdr-suite-os-common",
+    "config": "vdr-suite-os-config",
+    "htpc": "vdr-suite-os-htpc",
+    "server": "vdr-suite-os-server",
+    "htpc_output": "vdr-plugin-vaapivideo"
+  }
 }

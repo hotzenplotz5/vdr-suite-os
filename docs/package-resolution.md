@@ -41,3 +41,5 @@ Use actual audit output to establish package origins, package versions, ABI clos
 Reference package inventory now confirms the two Seahawk source indexes and installed VDR 2.8.3 on the maintainer's system. Use vdr-plugin-image-next (not vdr-plugin-image) for native image. Do not copy all manually installed packages: the reference includes development tools and legacy yaVDR components. See [reference package audit](reference-package-audit.md). Kodi is not a default package.
 
 Own packages must be published as coherent Resolute/VDR ABI builds before offering a complete installation. See [Launchpad publication plan](launchpad-publication.md). Do not build plugins on end-user systems as an implicit fallback for absent packages.
+
+Draft Debian manifests now exist (UNRELEASED). The inventory and manifest are checked against one another by offline tests; they deliberately retain the full HTPC target including not-yet-published HbbTV packages. This is not a resolved or publicly installable package set. The normal Ubuntu add-apt-repository mechanism replaces the proposed custom bootstrap. See [Debian packages](debian-packages.md).

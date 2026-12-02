@@ -1,0 +1,19 @@
+# Debian package foundation (OS.1 / OS.2)
+
+Development version 0.1~dev1, UNRELEASED. The following is the target UX, **not an installation instruction for production**.
+
+After adding the signed Ubuntu-compatible Seahawk resolute-main, Seahawk vdr-2.8.3 and Suite PPAs with normal Ubuntu tools, install the complete profile using apt install vdr-suite-os-htpc or apt install vdr-suite-os-server. No custom bootstrap script. ISO uses the same package composition.
+
+- vdr-suite-os-common: shared dependencies including all currently declared Suite addons; EPG/artwork, recording marks, shutdown/wakeup candidates included for testing.
+- vdr-suite-os-htpc: common plus vaapivideo, SuiteOSD, MP3, Image Next and the complete HbbTV runtime target.
+- vdr-suite-os-server: common, no explicit TV output stack.
+- vdr-suite-os-config: package-owned configuration resources and vdr-suite-os-status (read-only host/profile inventory). No service changes, device grabs, storage mutation or automatic activation yet.
+
+The strict draft dependency list intentionally exposes missing components rather than silently installing a reduced appliance. APT availability, actual ABI and installation closure must still be verified. No HbbTV publication is authorized by this draft. Music addon binary name remains pending until upstream packaging exists. Alternative output and remote stack will be resolved in the hardware work; the current HTPC target is Intel vaapivideo.
+
+Build in an isolated packaging environment with debhelper:
+    dpkg-buildpackage -us -uc -b
+
+This builds local .deb files without fetching or installing runtime dependencies. CI performs offline unit tests and inspects the actual package metadata and contents. Do not equate this with a working Resolute installation.
+
+Future configuration work: detect existing VDR and data paths, configure fresh hosts idempotently, use native package configuration and bounded systemd/first-run actions rather than a nested apt invocation from postinst; preserve yaVDR interoperability. APT transaction alone must not trigger arbitrary destructive changes or automatic media jobs. No host configuration or migration implemented in this slice.

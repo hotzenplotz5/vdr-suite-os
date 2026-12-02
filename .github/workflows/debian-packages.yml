@@ -1,0 +1,32 @@
+name: Debian development packages
+on:
+  push:
+    paths:
+      - 'debian/**'
+      - 'bin/**'
+      - 'profiles/**'
+      - 'tests/**'
+      - 'tools/**'
+      - '.github/workflows/debian-packages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y debhelper
+      - run: python3 -m unittest discover -s tests -v
+      - run: dpkg-buildpackage -us -uc -b
+      - name: Inspect built packages
+        run: |
+          set -eu
+          for pkg in common config htpc server; do
+            deb="../vdr-suite-os-${pkg}_0.1~dev1_all.deb"
+            dpkg-deb --info "$deb"
+            dpkg-deb --contents "$deb"
+          done
+          mkdir -p /tmp/suite-os-package
+          dpkg-deb -x ../vdr-suite-os-config_0.1~dev1_all.deb /tmp/suite-os-package
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-status

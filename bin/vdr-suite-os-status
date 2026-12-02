@@ -1,0 +1,47 @@
+#!/usr/bin/python3
+"""Read-only inventory of package and host configuration state."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+PROFILE_PACKAGES = ("vdr-suite-os-htpc", "vdr-suite-os-server")
+PATHS = ("/etc/vdr", "/var/lib/vdr", "/home/vdr", "/srv/vdr/video",
+         "/srv/audio", "/srv/picture", "/srv/video")
+SERVICES = ("vdr.service", "vdr-suite-daemon.service", "vdr-suite-backend-agent.service")
+
+
+def run(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, check=False,
+                           env={**os.environ, "LC_ALL": "C"})
+        return {"returncode": p.returncode, "stdout": p.stdout.strip(),
+                "stderr": p.stderr.strip()}
+    except OSError as exc:
+        return {"returncode": None, "stdout": "", "stderr": str(exc)}
+
+
+def collect(runner=run, paths=PATHS):
+    packages = {}
+    profiles = []
+    for name in PROFILE_PACKAGES:
+        result = runner(["dpkg-query", "-W", "-f=${db:Status-Abbrev}\\t${Version}", name])
+        packages[name] = result
+        if result["returncode"] == 0 and result["stdout"].startswith("ii"):
+            profiles.append(name)
+    return {
+        "schema_version": 1,
+        "installed_profile_packages": profiles,
+        "package_queries": packages,
+        "default_paths": {path: {"exists": Path(path).exists(),
+                                 "is_symlink": Path(path).is_symlink()}
+                          for path in paths},
+        "services": {name: runner(["systemctl", "is-active", name])
+                     for name in SERVICES},
+        "configuration": "read-only inventory; no provisioning performed",
+        "note": "Default paths are not a claim about active VDR configuration."
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(collect(), indent=2))

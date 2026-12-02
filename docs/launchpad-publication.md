@@ -15,7 +15,7 @@ Target archive: ppa:hotzenplotz5/vdr-suite; first release series resolute, amd64
 | vdr-plugin-web | hotzenplotz5/vdr-plugin-web | installed patched 0.0.1+git20261126-b621852-1yavdr1+vdrsuite2; coordinate compatible HbbTV set |
 | cefbrowser, remotetranscode | respective hotzenplotz5 forks | locally built and installed; public PPA publication previously deferred pending upstream feedback; respect this decision until maintainer explicitly revises it; verify CEF redistribution notices and build resources |
 | patched osdteletext / restfulapi | existing upstream or fork as appropriate | audit which patches are required and whether already shipped by Seahawk; no redundant package by default |
-| vdr-suite-os-common, vdr-suite-os-htpc, vdr-suite-os-server | hotzenplotz5/vdr-suite-os | future metapackages, derive from resolved dependency inventory |
+| vdr-suite-os-common, vdr-suite-os-htpc, vdr-suite-os-server, vdr-suite-os-config | hotzenplotz5/vdr-suite-os | UNRELEASED draft manifests; dependency closure and configuration pending |
 
 ## Workflow
 

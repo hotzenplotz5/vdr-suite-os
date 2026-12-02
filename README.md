@@ -4,7 +4,7 @@ An Ubuntu-based VDR-Suite appliance with native television output, web frontend 
 
 ## Status
 
-Early development (OS.0). No supported installer, ISO or production deployment is available yet. First target: Ubuntu 26.04 LTS (resolute), amd64.
+Early development (OS.1/OS.2 foundation). No supported installer, ISO or production deployment is available yet. First target: Ubuntu 26.04 LTS (resolute), amd64.
 
 ## Profiles
 
@@ -33,3 +33,7 @@ VDR-Suite OS integrates rather than replaces [VDR-Suite](https://github.com/hotz
 ## Development: package audit
 
 The read-only `python3 tools/audit_packages.py --profile htpc` (or `--profile server`) reports package candidates and APT simulation on a prepared Ubuntu 26.04 amd64 test VM. See [package resolution](docs/package-resolution.md). It is not an installer.
+
+## Planned installation (not yet available)
+
+On supported Ubuntu 26.04, after configuring the three signed PPAs using Ubuntu's normal add-apt-repository tool, the target is `apt install vdr-suite-os-htpc` or `apt install vdr-suite-os-server`. No custom bootstrap, Git checkout or compiler is required for end users. Draft Debian manifests are in debian/; they are UNRELEASED and include dependencies not yet proven available. See [Debian packages](docs/debian-packages.md).

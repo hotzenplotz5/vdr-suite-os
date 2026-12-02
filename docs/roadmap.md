@@ -3,8 +3,8 @@
 | Phase | Deliverable | State |
 |---|---|---|
 | OS.0 | Architecture, rules, source dependency audit, initial profile inventory | in progress; source baseline documented, package closure outstanding |
-| OS.1 | Signed package sources, resolved inventory and metapackages | in progress; resolver, reference selection and Launchpad publication plan added |
-| OS.2 | Online installer and shared idempotent provisioning | planned |
+| OS.1 | Signed package sources, resolved inventory and metapackages | in progress; draft Debian metapackages and resolver added; real closure and publication pending |
+| OS.2 | APT-based online installation and shared idempotent provisioning | in progress; package-owned read-only configuration foundation |
 | OS.3 | Intel reference hardware discovery, media storage and drivers | planned |
 | OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | planned |
 | OS.5 | Full released add-on bundle and supported first-run activation | planned |

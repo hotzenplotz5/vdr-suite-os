@@ -1,0 +1,2 @@
+bin/vdr-suite-os-status usr/bin/
+profiles/packages.json usr/share/vdr-suite-os/profiles/

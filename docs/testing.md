@@ -21,3 +21,5 @@ Record exact commit, package versions, VM image/hardware, redacted logs and pass
 ## Interoperability acceptance
 
 Use disposable VM snapshots and later designated hardware. Validate Suite OS -> classic yaVDR, classic yaVDR -> Suite OS, and a second round trip with one VDR instance. Verify channels, timers, recording paths and content, remote mappings, Suite addon config and database, package origins/ABI, ownership, output and input services, nginx route coexistence, and rollback after partial failure. Confirm all released supported Suite add-ons are installed in both profiles. No migration or runtime tests performed yet.
+
+Development package build: CI builds four architecture-independent .deb files and inspects metadata and contents. It does not install their unresolved external dependencies. The status command is read-only. Package build success is not a complete appliance install or target Resolute acceptance.
