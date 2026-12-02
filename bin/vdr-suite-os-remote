@@ -1,0 +1,173 @@
+#!/usr/bin/python3
+"""Inspect remote routing; add an existing IRMP/eventlircd route when appropriate."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+
+TOOLS = Path(__file__).resolve().parent
+SOCKET = "/var/run/lirc/lircd"
+CONFIG = "03-vdr-suite-os-lirc.conf"
+STATE = Path("/var/lib/vdr-suite-os")
+MARKER = "remote-prepared"
+REMOTE_PLUGINS = {"usbkbd", "remote", "inputdev", "irmp", "irmphidkbd", "irmpkbd"}
+CONTENT = "# VDR-Suite OS: initial eventlircd socket configuration\n[vdr]\n--lirc=" + SOCKET + "\n"
+
+
+def run(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=20,
+                           check=False, env={**os.environ, "LC_ALL": "C"})
+        return p.returncode, p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ""
+
+
+def json_tool(name, args, runner):
+    rc, out = runner([str(TOOLS / ("vdr-suite-os-" + name)), *args])
+    try:
+        data = json.loads(out)
+        return data if rc == 0 and isinstance(data, dict) else None
+    except (ValueError, TypeError):
+        return None
+
+
+def inspect_config(root):
+    directory = root / "etc/vdr/conf.d"
+    lirc, plugins, errors = [], [], []
+    try:
+        files = sorted(directory.iterdir())
+    except OSError:
+        return lirc, plugins, ["conf.d unavailable"]
+    for path in files:
+        if path.suffix != ".conf":
+            continue
+        try:
+            lines = path.read_text(errors="replace").splitlines()
+        except OSError:
+            errors.append(path.name)
+            continue
+        section = None
+        for line in lines:
+            line = line.strip()
+            if line.startswith(("#", ";")) or not line:
+                continue
+            if line.startswith("[") and line.endswith("]"):
+                section = line[1:-1].strip()
+                if section in REMOTE_PLUGINS:
+                    plugins.append(section)
+            elif section == "vdr" and re.match(r"^--(?:no-)?lirc(?:$|[=\s])", line):
+                # Report source only; never log arbitrary configuration text.
+                lirc.append(path.name)
+    return lirc, sorted(set(plugins)), errors
+
+
+def socket_present(path):
+    try:
+        return stat.S_ISSOCK(path.stat().st_mode)
+    except OSError:
+        return False
+
+
+def inspect(root=Path("/"), runner=run):
+    root = Path(root)
+    status = json_tool("status", (), runner)
+    hw = json_tool("hardware", ("--profile", "htpc"), runner)
+    rc, output = runner(["vdrctl", "status"])
+    active = set()
+    rows = 0
+    if rc == 0:
+        for line in output.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[1] in ("enabled", "disabled", "static") and parts[2].isdecimal():
+                rows += 1
+                if parts[1] in ("enabled", "static") and parts[0] in REMOTE_PLUGINS:
+                    active.add(parts[0])
+    lirc, conf_plugins, errors = inspect_config(root)
+    active.update(conf_plugins)
+    services = {}
+    for unit in ("eventlircd.service", "lircd.service", "lircd.socket", "irmplircd.service"):
+        result, _ = runner(["systemctl", "is-active", "--quiet", unit])
+        services[unit] = result == 0
+    facts = (hw or {}).get("hardware", {})
+    return {"schema_version": 1,
+            "installed_profiles": (status or {}).get("installed_profile_packages", []),
+            "irmp_detected": bool(facts.get("irmp_usb")),
+            "input_event_count": len(facts.get("input_events", [])),
+            "classic_yavdr": os.path.lexists(root / "etc/yavdr/autoinstalled"),
+            "lirc_config_files": lirc, "remote_plugins": sorted(active),
+            "config_errors": errors, "plugin_inventory_available": rc == 0 and rows > 0,
+            "services": services,
+            "eventlircd_socket": socket_present(root / SOCKET.lstrip("/")),
+            "remote_conf_present": any(os.path.lexists(root / p) for p in
+                                       ("etc/vdr/remote.conf", "var/lib/vdr/remote.conf")),
+            "note": "No input device opened; service/socket presence does not establish key delivery."}
+
+
+def decide(report):
+    if report["installed_profiles"] != ["vdr-suite-os-htpc"]:
+        return "htpc-profile-not-selected"
+    if report["classic_yavdr"] or report["lirc_config_files"] or report["remote_plugins"]:
+        return "existing-route-preserved"
+    if report["config_errors"] or not report["plugin_inventory_available"]:
+        return "inspection-incomplete"
+    services = report["services"]
+    if services["lircd.service"] or services["lircd.socket"]:
+        return "existing-route-preserved"
+    if not report["irmp_detected"]:
+        return "no-irmp-observed"
+    if not services["eventlircd.service"] or not report["eventlircd_socket"]:
+        return "eventlircd-not-ready"
+    return "add-eventlircd-config"
+
+
+def apply(root=Path("/"), state=STATE, runner=run):
+    root, state = Path(root), Path(state)
+    report = inspect(root, runner)
+    action = decide(report)
+    if action != "add-eventlircd-config":
+        return {"status": action}
+    if os.path.lexists(state / MARKER):
+        return {"status": "previous-preparation-preserved"}
+    path = root / "etc/vdr/conf.d" / CONFIG
+    try:
+        # Never replace an existing file or link, including a dangling link.
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+    except FileExistsError:
+        return {"status": "existing-route-preserved"}
+    except OSError:
+        return {"status": "configuration-write-failed"}
+    try:
+        with os.fdopen(fd, "w") as stream:
+            os.fchmod(stream.fileno(), 0o644)
+            stream.write(CONTENT)
+            stream.flush()
+            os.fsync(stream.fileno())
+        with (state / MARKER).open("x") as stream:
+            stream.write("eventlircd\n")
+    except OSError:
+        return {"status": "configuration-incomplete"}
+    return {"status": "configured", "file": CONFIG,
+            "note": "Existing remote.conf untouched; no VDR restart or device grab performed."}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    report = inspect()
+    report["proposal"] = decide(report)
+    if args.apply:
+        report["apply_result"] = apply()
+    print(json.dumps(report, indent=2))
+    if args.apply and report["apply_result"]["status"] in (
+            "configuration-write-failed", "configuration-incomplete", "inspection-incomplete"):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

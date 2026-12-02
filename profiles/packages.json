@@ -166,5 +166,18 @@
     "status": "archive availability unverified; no upload performed",
     "abi_note": "MP3 master packaging workflow expects 2.8.4; OS reference 2.8.3; resolve coherent ABI before publication",
     "hbbtv_note": "full publication requested; upstream redistribution rights for cefbrowser/remotetranscode remain unclear per Suite HbbTV installation guide"
+  },
+  "remote_policy": {
+    "default_candidate": "existing yaVDR IRMP/eventlircd route",
+    "hardware_conditional": [
+      "yavdr-hardware-irmp",
+      "yavdr-remote",
+      "eventlircd",
+      "lircd2uinput",
+      "lirc"
+    ],
+    "alternate_candidate": "vdr-plugin-usbkbd",
+    "status": "conditional package set not yet resolved; no automatic service switches or package installation",
+    "source_ref": "7abb08a4937fc1a2cb08dd6c7f7de2a223132d9e"
   }
 }

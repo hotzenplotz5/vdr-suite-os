@@ -54,3 +54,5 @@ jobs:
           dpkg-deb -x "../vdr-suite-os-htpc_${version}_all.deb" /tmp/suite-os-htpc-package
           test -f /tmp/suite-os-htpc-package/usr/lib/systemd/system/vdr-suite-os-native-prepare.service
           test -f /tmp/suite-os-htpc-package/usr/lib/systemd/system/vdr.service.d/30-vdr-suite-os-htpc.conf
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-remote
+          test -f /tmp/suite-os-htpc-package/usr/lib/systemd/system/vdr-suite-os-remote-prepare.service

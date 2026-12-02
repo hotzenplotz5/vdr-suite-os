@@ -1,0 +1,13 @@
+[Unit]
+Description=VDR-Suite OS initial IRMP remote preparation
+After=local-fs.target eventlircd.service
+Before=vdr.service
+ConditionPathExists=/usr/bin/vdr-suite-os-remote
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vdr-suite-os-remote --apply
+TimeoutStartSec=240
+StateDirectory=vdr-suite-os
+StateDirectoryMode=0700
+UMask=0077

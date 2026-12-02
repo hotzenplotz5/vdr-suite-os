@@ -39,3 +39,5 @@ First-boot fixtures cover profile inference, classic yaVDR preservation, additiv
 Web configuration fixtures exercise independent site creation, existing-site preservation, IPv6, invalid parameters, nginx validation/reload failures and rollback. The extracted diagnostic runs in CI. Fixtures do not prove actual nginx HTTPS transport or Suite browser login; those are separate runtime tests.
 
 Native preparation tests cover group append/readback, additive TV mode, existing yaVDR and output preservation, non-Intel detection, retry after failure and completion marker. CI extracts the HTPC-only unit/drop-in and executes the diagnostic mode, not the privileged apply path. A real package install/boot and VDR device access remain unverified.
+
+Remote fixtures use a real temporary Unix socket plus mocked package and service observations; cover existing LIRC settings, input plugins, conflicting services, classic yaVDR, headless profile, missing IRMP, absent socket, preserved key mappings and rerun. CI inspects the packaged unit and executes read-only mode; no real key event or service lifecycle acceptance.

@@ -9,3 +9,4 @@ bin/vdr-suite-os-first-boot usr/bin/
 systemd/vdr-suite-os-first-boot@.service usr/lib/systemd/system/
 bin/vdr-suite-os-web usr/bin/
 bin/vdr-suite-os-native-prepare usr/bin/
+bin/vdr-suite-os-remote usr/bin/

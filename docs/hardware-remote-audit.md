@@ -44,3 +44,5 @@ Evaluate [vaapivideo](https://github.com/dnehring7/vdr-plugin-vaapivideo) alongs
 ## Maintainer update (2026-12-02)
 
 vaapivideo already works with SuiteOSD on the maintainer's existing VDR, per report. Promote to first Intel HTPC target, retain softhddevice as an alternative. This is reported integration evidence, not an OS installation test or a recorded exact package version. yaVDR-Ansible devel group_vars/all also exposes vaapivideo_audio_output (default pipewire according to comment); verify actual routing and HbbTV acceptance on the target stack.
+
+Development 0.1~dev9: [remote preparation](remote-prepare.md) adds a package-owned HTPC pre-VDR service. It observes an already available IRMP/eventlircd route and only creates missing VDR LIRC configuration. It does not install or activate remote packages, change udev permissions, mask services or enable usbkbd. The conditional package set is recorded separately pending APT and hardware verification.

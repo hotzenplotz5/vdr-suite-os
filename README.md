@@ -53,3 +53,5 @@ Development 0.1~dev6 includes the [first-boot baseline](docs/first-boot.md), sch
 Development HTTPS site integration: [web access](docs/web-access.md). The OS uses the installed VDR-Suite nginx snippet and existing TLS credentials; it does not overwrite existing nginx sites.
 
 Development 0.1~dev8 adds [native HTPC preparation before VDR starts](docs/native-prepare.md), preserving existing output choices and using a one-time completion report.
+
+Development 0.1~dev9 adds [IRMP/eventlircd remote preparation](docs/remote-prepare.md) before VDR starts, using existing input services and preserving configured routes.

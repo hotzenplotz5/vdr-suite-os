@@ -6,7 +6,7 @@
 | OS.1 | Signed package sources, resolved inventory and metapackages | in progress; draft Debian metapackages and resolver added; real closure and priority publication work pending (MP3, Image Next, full HbbTV, SuiteOSD and other missing own packages) |
 | OS.2 | APT-based online installation and shared idempotent provisioning | in progress; profile postinst schedules first-boot baseline; full automatic provisioning pending |
 | OS.3 | Intel reference hardware discovery, media storage and drivers | in progress; read-only hardware inventory implemented |
-| OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | in progress; HTPC-only automatic pre-VDR preparation, additive plugins and device groups; physical runtime pending |
+| OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | in progress; HTPC-only automatic pre-VDR preparation, additive plugins, device groups and IRMP/eventlircd configuration; physical runtime pending |
 | OS.5 | Full released add-on bundle and supported first-run activation | in progress; existing Suite service integration and package diagnostics; runtime acceptance pending |
 | OS.6 | Guided initial configuration and diagnostics | in progress; package-triggered first-boot baseline, shared setup and explicit TLS site configuration |
 | OS.7 | VM install, upgrade, rerun and failure tests; real hardware acceptance | planned |
