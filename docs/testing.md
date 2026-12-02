@@ -29,3 +29,5 @@ Hardware inventory tests use synthetic sysfs/devfs/procfs fixtures for Gemini La
 Configuration fixtures test custom yaVDR recording paths, multiple conflicting observations, explicit runtime flags, missing configuration, existing media data/symlinks and idempotent directory creation in temporary directories. The extracted config command runs in read-only mode in CI. No write operation is run against the CI host or productive yaVDR.
 
 Native TV configuration tests use simulated vdrctl output and commands, including image_next and static osdteletext, missing plugins, alternate output, failure and idempotence. The extracted command runs read-only in CI. Actual vdrctl package integration, device access and TV runtime remain untested.
+
+Shared setup tests use simulated helper results to exercise profile selection, headless isolation, read-only inspection, operation ordering, missing plugins and partial failures. CI executes the extracted setup command for both profiles in inspection mode. No full dependency installation, host writes or real first boot are tested by these checks.

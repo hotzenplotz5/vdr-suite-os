@@ -1,0 +1,118 @@
+#!/usr/bin/python3
+"""Shared profile setup for the package-managed VDR-Suite appliance."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+
+TOOLS = Path(__file__).resolve().parent
+PROFILES = ("htpc", "server")
+
+
+def run_tool(name, args=()):
+    # Use sibling package-owned executables, not caller-controlled PATH.
+    try:
+        p = subprocess.run([str(TOOLS / ("vdr-suite-os-" + name)), *args],
+                           capture_output=True, text=True, timeout=180, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"returncode": None, "data": None, "error": str(exc)}
+    try:
+        data = json.loads(p.stdout)
+        if not isinstance(data, dict):
+            raise ValueError("expected JSON object")
+    except (ValueError, TypeError):
+        return {"returncode": p.returncode, "data": None,
+                "error": "diagnostic did not return a JSON object"}
+    return {"returncode": p.returncode, "data": data,
+            "error": p.stderr.strip() or None}
+
+
+def usable(result):
+    return result.get("returncode") == 0 and isinstance(result.get("data"), dict)
+
+
+def choose_profile(installed, requested):
+    if requested:
+        return requested
+    selected = [p for p in PROFILES if "vdr-suite-os-" + p in installed]
+    return selected[0] if len(selected) == 1 else None
+
+
+def setup(requested=None, apply=False, runner=run_tool):
+    report = {"schema_version": 1, "mode": "apply" if apply else "inspect",
+              "profile": None, "diagnostics": {}, "operations": [],
+              "pending": ["effective recording configuration and mounts",
+                          "native service startup and hardware access",
+                          "existing Suite first-run activation"]}
+    status = runner("status")
+    report["diagnostics"]["status"] = status
+    installed = (status["data"].get("installed_profile_packages", [])
+                 if usable(status) else [])
+    profile = choose_profile(installed, requested)
+    report["profile"] = profile
+    if profile is None:
+        report["status"] = "profile-not-determined"
+        report["note"] = "Select HTPC or server if neither or both profile packages are installed."
+        return report
+    diagnostics = report["diagnostics"]
+    diagnostics["hardware"] = runner("hardware", ("--profile", profile))
+    diagnostics["configure"] = runner("configure")
+    if profile == "htpc":
+        diagnostics["tv"] = runner("tv")
+        report["pending"] += ["HDMI/ALSA selection and VPP validation",
+                              "remote routing and SuiteOSD Home startup"]
+    failed = [name for name, result in diagnostics.items() if not usable(result)]
+    report["diagnostic_failures"] = failed
+    if not apply:
+        report["status"] = "inspection-incomplete" if failed else "inspected"
+        return report
+    if "vdr-suite-os-" + profile not in installed:
+        report["status"] = "profile-package-not-installed"
+        return report
+    if failed:
+        report["status"] = "inspection-incomplete"
+        return report
+    # Inspect before making any change. Missing plugin configuration and static
+    # competing outputs are already reported by the native TV helper.
+    if profile == "htpc":
+        tv = diagnostics["tv"]["data"]
+        plan = tv.get("plan", {})
+        if (tv.get("status_query", {}).get("returncode") != 0
+                or not tv.get("plugin_states")
+                or plan.get("missing_plugins")
+                or plan.get("static_output_conflicts")):
+            report["status"] = "incomplete-plugin-configuration"
+            return report
+    operations = report["operations"]
+    media = runner("configure", ("--create-default-media",))
+    operations.append({"step": "default-media", "result": media})
+    if not usable(media):
+        report["status"] = "media-configuration-failed"
+        return report
+    if profile == "htpc":
+        tv = runner("tv", ("--apply",))
+        operations.append({"step": "native-tv-plugins", "result": tv})
+        if not usable(tv) or tv["data"].get("apply_result", {}).get("status") != "configured":
+            report["status"] = "tv-configuration-incomplete"
+            return report
+    report["status"] = "implemented-steps-completed"
+    report["note"] = ("Only existing implemented steps completed; not full appliance readiness. "
+                      "No explicit service restart, storage change or Suite activation performed.")
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=PROFILES)
+    parser.add_argument("--apply", action="store_true",
+                        help="run implemented media and profile configuration steps")
+    args = parser.parse_args()
+    report = setup(args.profile, args.apply)
+    print(json.dumps(report, indent=2))
+    if args.apply and report["status"] != "implemented-steps-completed":
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

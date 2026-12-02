@@ -1,0 +1,13 @@
+# OS.2 / OS.6 – Shared setup foundation
+
+Development version 0.1~dev4. The eventual online installation and ISO should invoke the same package-managed setup, not separate implementations.
+
+vdr-suite-os-setup combines status, hardware discovery, native VDR path inspection and (HTPC only) TV plugin configuration. It selects a unique installed profile package automatically, or accepts an explicit --profile htpc/server for inspection. It does not infer a fresh host from metapackage presence. When both profiles are installed, explicit selection avoids guessing; no package is purged.
+
+Inspection is the default. On an explicitly designated test host with the selected profile installed, --apply invokes the existing bounded default-media creation followed by native TV plugin configuration for HTPC. Server never calls TV helpers. Existing media entries remain untouched, no recording path created, no explicit service restart, no automatic addon activation, no storage or account migration. The helper executables are located relative to the installed command, and their JSON results are retained. Missing plugin configuration and helper failures are reported before or during operations. Partial changes are reported, not rolled back or called full readiness. The status implemented-steps-completed refers only to the currently implemented operations.
+
+## APT lifecycle still to implement
+
+Do not invoke disruptive host configuration in dpkg postinst merely because package dependencies are now present: existing yaVDR and fresh hosts can both have VDR installed by the time the metapackage is configured. Next implement a package-managed first-run lifecycle with explicit profile ownership and actual fresh/install vs migration evidence, bounded service setup, and safe retries. No nested package manager calls. Preserve native service configuration and existing Suite enrollment and authorization. Determine actual daemon/agent installation and activation contracts before implementing those steps. The first boot, active skin/Home, audio, remote, HbbTV and complete addon readiness are not established by this command.
+
+The command and tests are a concrete orchestration layer for later automatic installation; no maintainer script or boot service currently calls it. Test in disposable VMs only, not the productive system.

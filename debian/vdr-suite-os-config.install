@@ -3,3 +3,4 @@ profiles/packages.json usr/share/vdr-suite-os/profiles/
 bin/vdr-suite-os-hardware usr/bin/
 bin/vdr-suite-os-configure usr/bin/
 bin/vdr-suite-os-tv usr/bin/
+bin/vdr-suite-os-setup usr/bin/

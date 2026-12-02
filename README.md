@@ -43,3 +43,5 @@ The development config package includes read-only commands vdr-suite-os-status a
 Development configuration inspection: vdr-suite-os-configure; see [configuration foundation](docs/configuration-foundation.md). It is read-only by default and includes an explicitly requested directory creation operation for missing standard media paths only.
 
 Native HTPC diagnostics and explicit plugin configuration: vdr-suite-os-tv (see [native TV output](docs/native-tv-output.md)). Not yet automatically executed on installation.
+
+Shared development setup command: vdr-suite-os-setup --profile htpc (or server) combines the existing diagnostics. Explicit --apply runs only implemented steps on a prepared test system with the corresponding metapackage installed. See [shared setup](docs/shared-setup.md); automatic APT lifecycle and full readiness remain pending.

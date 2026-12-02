@@ -1,3 +1,10 @@
+vdr-suite-os (0.1~dev4) UNRELEASED; urgency=medium
+
+  * Combine the implemented host and HTPC configuration steps in one setup command.
+  * Keep headless setup independent of TV hardware and plugin configuration.
+
+ -- VDR-Suite OS contributors <noreply@github.com>  Wed, 02 Dec 2026 05:45:00 +0100
+
 vdr-suite-os (0.1~dev3) UNRELEASED; urgency=medium
 
   * Add native HTPC plugin configuration and output diagnostics.
