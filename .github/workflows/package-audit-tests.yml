@@ -1,0 +1,17 @@
+name: Package audit unit tests
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/audit_packages.py'
+      - 'tests/test_audit_packages.py'
+      - 'profiles/packages.json'
+      - '.github/workflows/package-audit-tests.yml'
+permissions:
+  contents: read
+jobs:
+  offline-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v

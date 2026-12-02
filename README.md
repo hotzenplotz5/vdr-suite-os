@@ -27,3 +27,7 @@ Compatibility with yaVDR-Ansible is an explicit design goal: retain the common U
 - [Repository rules](AGENTS.md)
 
 VDR-Suite OS integrates rather than replaces [VDR-Suite](https://github.com/hotzenplotz5/vdr-suite), VDR and distribution packages. See [LICENSE](LICENSE) for this repository; upstream components retain their own licenses.
+
+## Development: package audit
+
+The read-only `python3 tools/audit_packages.py --profile htpc` (or `--profile server`) reports package candidates and APT simulation on a prepared Ubuntu 26.04 amd64 test VM. See [package resolution](docs/package-resolution.md). It is not an installer.

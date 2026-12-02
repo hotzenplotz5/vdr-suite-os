@@ -38,3 +38,7 @@ Audit runtime call sites, all nested packaging manifests, exact output/IR/displa
 ## Updated compatibility evidence (2026-12-02)
 
 yaVDR-Ansible devel group_vars/all at 7abb08a4937fc1a2cb08dd6c7f7de2a223132d9e declares ppa:seahawk1986-hotmail/resolute-main and ppa:seahawk1986-hotmail/vdr-2.8.1, whereas our candidate VDR line is 2.8.3. Reconcile this explicitly via host_vars and APT policy before migration; neither source declaration proves publication or ABI. The maintainer reports vaapivideo + SuiteOSD working locally; select as first Intel HTPC target, still resolve packages. All released supported Suite addons are default in both profiles. See [interoperability](yavdr-compatibility.md).
+
+## Reproducible APT evidence (OS.1)
+
+Launchpad web/API and direct PPA archive URL access was retried on 2026-12-02 and remained unavailable from the research environment. A read-only package resolution probe and VM procedure now exist: [package resolution](package-resolution.md). Actual signed archive and ABI evidence remains outstanding. Do not mistake source declarations or simulated install success for physical hardware acceptance.

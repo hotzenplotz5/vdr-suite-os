@@ -3,7 +3,7 @@
 | Phase | Deliverable | State |
 |---|---|---|
 | OS.0 | Architecture, rules, source dependency audit, initial profile inventory | in progress; source baseline documented, package closure outstanding |
-| OS.1 | Signed package sources, resolved inventory and metapackages | planned |
+| OS.1 | Signed package sources, resolved inventory and metapackages | in progress; read-only resolver and evidence workflow added |
 | OS.2 | Online installer and shared idempotent provisioning | planned |
 | OS.3 | Intel reference hardware discovery, media storage and drivers | planned |
 | OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | planned |
