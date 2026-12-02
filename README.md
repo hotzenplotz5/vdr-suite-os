@@ -51,3 +51,5 @@ Development 0.1~dev5 integrates the existing Suite first-run service and provide
 Development 0.1~dev6 includes the [first-boot baseline](docs/first-boot.md), scheduled by initial profile package installation. Full unattended appliance provisioning remains under development.
 
 Development HTTPS site integration: [web access](docs/web-access.md). The OS uses the installed VDR-Suite nginx snippet and existing TLS credentials; it does not overwrite existing nginx sites.
+
+Development 0.1~dev8 adds [native HTPC preparation before VDR starts](docs/native-prepare.md), preserving existing output choices and using a one-time completion report.

@@ -9,3 +9,5 @@ The command verifies which profile is actually installed, runs existing diagnost
 The next development slice needs explicit native provisioning ownership, complete native service/TV configuration and a safe nginx site integration. Full installation requires real dependencies; publication runs in parallel and must not remove functions from the intended profile. Unit tests use fixture data only; packaged service and postinst inspection do not prove actual boot. No production deployment.
 
 Development 0.1~dev7 provides an explicit [HTTPS site configuration](web-access.md). Automatic address/certificate provisioning is not yet part of first boot; this avoids guessing existing site ownership and exposing a new unverified public origin.
+
+Development 0.1~dev8 adds separate native HTPC preparation ordered before VDR, without altering the existing after-VDR baseline service. It never automatically switches an alternative output; see [native preparation](native-prepare.md). The classic marker is not a comprehensive migration detector.

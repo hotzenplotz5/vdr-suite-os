@@ -56,6 +56,16 @@ class TVTests(unittest.TestCase):
         self.assertEqual(states["custom"], "enabled")
         self.assertEqual(tv.apply(tv.inspect(runner), runner)["executed"], [])
 
+    def test_additive_mode_preserves_alternate_without_writes(self):
+        states = self.states()
+        states.update({"vaapivideo": "disabled", "softhddevice": "enabled"})
+        calls = []
+        runner = self.runner(states, calls)
+        result = tv.apply(tv.inspect(runner), runner, additive=True)
+        self.assertEqual(result["status"], "existing-output-preserved")
+        self.assertEqual(result["executed"], [])
+        self.assertEqual(states["vaapivideo"], "disabled")
+
     def test_missing_target_does_not_disable_alternate(self):
         states = self.states()
         del states["vaapivideo"]

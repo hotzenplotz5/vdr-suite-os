@@ -1,0 +1,14 @@
+[Unit]
+Description=VDR-Suite OS initial native HTPC preparation
+After=local-fs.target
+Before=vdr.service
+ConditionPathExists=/usr/bin/vdr-suite-os-native-prepare
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vdr-suite-os-native-prepare --apply
+TimeoutStartSec=240
+StateDirectory=vdr-suite-os
+StateDirectoryMode=0700
+UMask=0077
+RemainAfterExit=yes

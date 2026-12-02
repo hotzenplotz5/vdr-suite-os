@@ -1,0 +1,2 @@
+systemd/vdr-suite-os-native-prepare.service usr/lib/systemd/system/
+systemd/vdr.service.d/30-vdr-suite-os-htpc.conf usr/lib/systemd/system/vdr.service.d/

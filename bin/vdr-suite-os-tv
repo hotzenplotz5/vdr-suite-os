@@ -64,12 +64,14 @@ def inspect(runner=run):
             "note": "No DRM/ALSA devices opened. Group presence does not prove access."}
 
 
-def apply(report, runner=run):
+def apply(report, runner=run, additive=False):
     """Explicit config-only operation; never restart VDR or alter plugin args."""
     p = report["plan"]
     if (report["status_query"]["returncode"] != 0 or not report["plugin_states"]
             or p["missing_plugins"] or p["static_output_conflicts"]):
         return {"status": "incomplete-plugin-configuration", "executed": []}
+    if additive and any(command[1] == "disable" for command in p["commands"]):
+        return {"status": "existing-output-preserved", "executed": []}
     executed = []
     for command in p["commands"]:
         result = runner(command)
@@ -91,10 +93,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true",
                         help="explicitly configure native HTPC plugins via vdrctl")
+    parser.add_argument("--additive", action="store_true",
+                        help="with --apply, preserve any enabled alternative output")
     args = parser.parse_args()
     report = inspect()
     if args.apply:
-        report["apply_result"] = apply(report)
+        report["apply_result"] = apply(report, additive=args.additive)
     print(json.dumps(report, indent=2))
     if args.apply and report["apply_result"]["status"] != "configured":
         return 1

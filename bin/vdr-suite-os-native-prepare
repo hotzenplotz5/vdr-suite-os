@@ -1,0 +1,129 @@
+#!/usr/bin/python3
+"""Prepare the initial native HTPC plugin configuration before VDR starts."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+TOOLS = Path(__file__).resolve().parent
+STATE = Path("/var/lib/vdr-suite-os")
+GROUPS = ("video", "render", "audio")
+MARKER = "native-prepare-completed.json"
+
+
+def command(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=30,
+                           check=False, env={**os.environ, "LC_ALL": "C"})
+        return {"returncode": p.returncode, "stdout": p.stdout.strip()}
+    except (OSError, subprocess.TimeoutExpired):
+        return {"returncode": None, "stdout": ""}
+
+
+def tool(name, args=()):
+    r = command([str(TOOLS / ("vdr-suite-os-" + name)), *args])
+    try:
+        data = json.loads(r["stdout"])
+    except (ValueError, TypeError):
+        data = None
+    return {"returncode": r["returncode"], "data": data}
+
+
+def usable(result):
+    return result.get("returncode") == 0 and isinstance(result.get("data"), dict)
+
+
+def prepare(root=Path("/"), state=STATE, runner=tool, cmd=command):
+    report = {"schema_version": 1, "operations": []}
+    if os.path.lexists(root / "etc/yavdr/autoinstalled"):
+        return {**report, "status": "existing-yavdr-preserved"}
+    if (state / MARKER).is_file():
+        return {**report, "status": "already-prepared"}
+    profiles = runner("status")
+    if not usable(profiles) or profiles["data"].get("installed_profile_packages") != [
+            "vdr-suite-os-htpc"]:
+        return {**report, "status": "htpc-profile-not-selected"}
+    hw = runner("hardware", ("--profile", "htpc"))
+    if not usable(hw) or hw["data"].get("suggestions", {}).get("output_candidate") != "vdr-plugin-vaapivideo":
+        return {**report, "status": "intel-output-not-observed"}
+    tv = runner("tv")
+    if not usable(tv):
+        return {**report, "status": "plugin-inventory-unavailable"}
+    data = tv["data"]
+    plan = data.get("plan", {})
+    if (data.get("status_query", {}).get("returncode") != 0
+            or not data.get("plugin_states") or plan.get("missing_plugins")
+            or plan.get("static_output_conflicts")):
+        return {**report, "status": "plugin-configuration-incomplete"}
+    if any(c[1] == "disable" for c in plan.get("commands", [])):
+        return {**report, "status": "existing-output-preserved"}
+    account = cmd(["id", "-nG", "vdr"])
+    if account["returncode"] != 0:
+        return {**report, "status": "vdr-account-unavailable"}
+    missing = [g for g in GROUPS if g not in account["stdout"].split()]
+    unavailable = [g for g in missing if cmd(["getent", "group", g])["returncode"] != 0]
+    if unavailable:
+        return {**report, "status": "device-groups-unavailable", "groups": unavailable}
+    if missing:
+        r = cmd(["usermod", "-a", "-G", ",".join(missing), "vdr"])
+        report["operations"].append({"step": "append-vdr-groups", "groups": missing,
+                                     "returncode": r["returncode"]})
+        if r["returncode"] != 0:
+            return {**report, "status": "group-configuration-failed"}
+        after = cmd(["id", "-nG", "vdr"])
+        if after["returncode"] != 0 or not set(GROUPS).issubset(after["stdout"].split()):
+            return {**report, "status": "group-verification-incomplete"}
+    # Re-read native configuration in the helper. Additive mode refuses to
+    # disable an alternate output even if the state changed after inspection.
+    result = runner("tv", ("--apply", "--additive"))
+    applied = result.get("data") or {}
+    tv_status = applied.get("apply_result", {}).get("status")
+    report["operations"].append({"step": "native-tv-plugins",
+                                 "returncode": result.get("returncode"),
+                                 "status": tv_status})
+    if not usable(result) or tv_status != "configured":
+        return {**report, "status": "native-configuration-incomplete"}
+    return {**report, "status": "prepared",
+            "note": "Configuration only; device access, picture, audio and Home remain unverified."}
+
+
+def persist(report, state=STATE):
+    if report["status"] != "prepared":
+        return
+    fd, temporary = tempfile.mkstemp(prefix=".native-prepare-", dir=state)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(report, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, state / MARKER)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true",
+                        help="run native preparation when invoked by the HTPC unit")
+    args = parser.parse_args()
+    if not args.apply:
+        print(json.dumps({"status": "no-changes-requested",
+                          "marker_present": (STATE / MARKER).is_file()}))
+        return 0
+    report = prepare()
+    persist(report)
+    print(json.dumps(report, indent=2))
+    # Wants= is intentional: preparation must not make VDR startup depend on
+    # GPU presence, nor prevent headless use or recovery on a legacy machine.
+    return 0 if report["status"] in (
+        "prepared", "already-prepared", "existing-yavdr-preserved",
+        "existing-output-preserved", "intel-output-not-observed",
+        "htpc-profile-not-selected") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
