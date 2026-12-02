@@ -8,7 +8,7 @@
 | OS.3 | Intel reference hardware discovery, media storage and drivers | in progress; read-only hardware inventory implemented |
 | OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | in progress; explicit plugin configuration and Intel driver candidates; runtime setup pending |
 | OS.5 | Full released add-on bundle and supported first-run activation | in progress; existing Suite service integration and package diagnostics; runtime acceptance pending |
-| OS.6 | Guided initial configuration and diagnostics | in progress; package-triggered first-boot baseline and combined profile setup |
+| OS.6 | Guided initial configuration and diagnostics | in progress; package-triggered first-boot baseline, shared setup and explicit TLS site configuration |
 | OS.7 | VM install, upgrade, rerun and failure tests; real hardware acceptance | planned |
 | OS.8 | Bootable ISO using the same provisioning and explicit disk selection | planned |
 | OS.9 | Update/recovery, yaVDR-Ansible migration in both directions and supported release matrix | planned |

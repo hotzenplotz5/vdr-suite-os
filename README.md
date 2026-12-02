@@ -49,3 +49,5 @@ Shared development setup command: vdr-suite-os-setup --profile htpc (or server) 
 Development 0.1~dev5 integrates the existing Suite first-run service and provides package/unit inventory via vdr-suite-os-suite. See [Suite integration](docs/suite-integration.md). No duplicate enrollment or addon activation implementation.
 
 Development 0.1~dev6 includes the [first-boot baseline](docs/first-boot.md), scheduled by initial profile package installation. Full unattended appliance provisioning remains under development.
+
+Development HTTPS site integration: [web access](docs/web-access.md). The OS uses the installed VDR-Suite nginx snippet and existing TLS credentials; it does not overwrite existing nginx sites.

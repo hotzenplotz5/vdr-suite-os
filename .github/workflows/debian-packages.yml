@@ -48,3 +48,4 @@ jobs:
             sh -n "/tmp/suite-os-control-$pkg/postinst"
             sh -n "/tmp/suite-os-control-$pkg/postrm"
           done
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-web

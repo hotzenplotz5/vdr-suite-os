@@ -1,3 +1,10 @@
+vdr-suite-os (0.1~dev7) UNRELEASED; urgency=medium
+
+  * Add separate TLS nginx site configuration using the existing Suite proxy.
+  * Preserve existing sites and validate changes before reload.
+
+ -- VDR-Suite OS contributors <noreply@github.com>  Wed, 02 Dec 2026 06:20:00 +0100
+
 vdr-suite-os (0.1~dev6) UNRELEASED; urgency=medium
 
   * Add profile-owned first-boot scheduling and automatic baseline setup.

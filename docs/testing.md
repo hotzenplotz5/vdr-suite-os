@@ -35,3 +35,5 @@ Shared setup tests use simulated helper results to exercise profile selection, h
 Suite integration fixtures cover installed vs absent packages, first-run delegation, existing identity, missing services/helper, failure and readback. The extracted diagnostic runs in CI without Suite runtime dependencies; actual onboarding and browser/add-on readiness require an isolated installed system.
 
 First-boot fixtures cover profile inference, classic yaVDR preservation, additive media-only operation, failure, atomic report replacement and maintainer-script scheduling. CI inspects the actual packaged unit and validates maintainer shell syntax. No actual profile installation or systemd boot execution is claimed.
+
+Web configuration fixtures exercise independent site creation, existing-site preservation, IPv6, invalid parameters, nginx validation/reload failures and rollback. The extracted diagnostic runs in CI. Fixtures do not prove actual nginx HTTPS transport or Suite browser login; those are separate runtime tests.
