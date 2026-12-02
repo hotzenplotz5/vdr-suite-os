@@ -1,0 +1,35 @@
+name: Development installer ISO
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/render_installer.py'
+      - 'tools/build_installer_iso.sh'
+      - 'tests/test_installer.py'
+      - '.github/workflows/installer-iso.yml'
+permissions:
+  contents: read
+jobs:
+  remaster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y xorriso ubuntu-keyring gpgv
+      - run: python3 -m unittest discover -s tests -p test_installer.py -v
+      - name: Fetch signed official Ubuntu Server installation medium
+        run: |
+          mkdir -p /tmp/suite-installer
+          cd /tmp/suite-installer
+          base=https://releases.ubuntu.com/resolute
+          for file in SHA256SUMS SHA256SUMS.gpg ubuntu-26.04.1-live-server-amd64.iso; do
+            curl --fail --location --retry 3 "$base/$file" -o "$file"
+          done
+      - name: Remaster and inspect HTPC and server media
+        run: |
+          set -eu
+          d=/tmp/suite-installer
+          for profile in htpc server; do
+            bash tools/build_installer_iso.sh "$profile" "$d/ubuntu-26.04.1-live-server-amd64.iso" "$d/SHA256SUMS" "$d/SHA256SUMS.gpg" "$d/vdr-suite-os-$profile-development.iso"
+            rm "$d/vdr-suite-os-$profile-development.iso"
+          done
