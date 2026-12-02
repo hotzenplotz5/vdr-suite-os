@@ -11,3 +11,5 @@ The dev12 fixture run 46828130243 verified fresh HTPC, fresh server and classic-
 Verified follow-up: 4e7eee75a76e64909e322e08e96a85a45e38efd0 / 46829660296 all four fixture scenarios passed, including HISTORICAL_FIXTURE_RECOVERY_PASS and UPGRADE_DISABLED_INSTANCE_PRESERVED. Debian run 46829660248: 93 tests, four packages. The next independent test is the [VM boot fixture](fixture-vm.md).
 
 The dev13 upgrade run 46869389019 installed the new packages but failed on obsolete literal dev12 assertions. The fixture now derives the expected target from the current real profile package in the local archive and checks all three installed OS versions, still requiring a newer version and preservation of the disabled instance. Follow-up CI must confirm the fix.
+
+Verified correction: commit 83415890f4715d9b9d107cf8f2bee87eab8e73e4, run 46872705130 passed all four scenarios. The upgrade log contains HISTORICAL_FIXTURE_RECOVERY_PASS, UPGRADE_VERSION_VERIFIED 0.1~dev13, UPGRADE_DISABLED_INSTANCE_PRESERVED and FIXTURE_INSTALL_PASS htpc upgrade.

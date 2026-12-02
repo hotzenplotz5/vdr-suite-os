@@ -77,3 +77,68 @@ class MigrationInventoryTests(unittest.TestCase):
         self.assertEqual(report["vdr_paths"], {})
         self.assertIsNone(report["vdr_identity"]["uid"])
         self.assertIsNone(report["mount_inventory"]["returncode"])
+
+
+class MigrationPlanTests(unittest.TestCase):
+    def report(self, target):
+        return {"target": target, "packages": {"query_returncode": 0, "installed": {
+                    "vdr-suite-os-htpc": {}, "vdr-suite-os-common": {},
+                    "vdr-suite-daemon": {}, "vdr-plugin-suiteosd": {},
+                    "vdr-plugin-vaapivideo": {}}},
+                "vdr_identity": {"uid": 666, "gid": 666},
+                "vdr_paths": {"configuration": {"status": "ambiguous", "candidate": None},
+                              "recordings": {"status": "observed", "candidate": "/custom/video"}},
+                "paths": {"/etc/vdr": {"exists": True, "kind": "directory"}},
+                "plugin_states": {"vaapivideo": "enabled"}, "services": {}}
+
+    def test_classic_simulation_keeps_suite_and_reports_unexpected_removal(self):
+        calls = []
+        def runner(argv):
+            calls.append(argv)
+            return 0, "Remv vdr-suite-os-htpc [1]\nRemv vdr-suite-daemon [1]\nSECRET\n"
+        result = migrate.profile_plan(self.report("classic-yavdr"), runner)
+        self.assertEqual(calls, [["apt-get", "--simulate", "remove", "vdr-suite-os-htpc"]])
+        self.assertIn("vdr-suite-daemon", result["retain_suite_packages"])
+        self.assertEqual(result["apt_simulation"]["unexpected_removals"], ["vdr-suite-daemon"])
+        self.assertNotIn("SECRET", json.dumps(result))
+
+    def test_server_simulates_one_profile_transaction(self):
+        calls = []
+        result = migrate.profile_plan(self.report("suite-server"),
+                                      lambda argv: (calls.append(argv) or 0,
+                                                    "Inst vdr-suite-os-server (0.1 local [all])\n"))
+        self.assertEqual(calls, [["apt-get", "--simulate", "install",
+                                  "vdr-suite-os-server", "vdr-suite-os-htpc-"]])
+        self.assertEqual(result["apt_simulation"]["changes"][0]["version"], "0.1")
+
+    def test_same_profile_does_not_invoke_apt(self):
+        result = migrate.profile_plan(self.report("suite-htpc"),
+                                      lambda argv: self.fail("unexpected command"))
+        self.assertEqual(result["apt_simulation"]["status"], "not-needed")
+
+    def test_unknown_installed_state_not_treated_as_known_empty(self):
+        report = self.report("suite-server")
+        report["packages"]["query_returncode"] = None
+        result = migrate.profile_plan(report, lambda argv: self.fail("unexpected command"))
+        self.assertEqual(result["apt_simulation"]["status"], "installed-state-unknown")
+
+    def test_classic_draft_uses_only_observed_values(self):
+        def runner(argv):
+            if argv[0] == "getent":
+                return 0, "vdr:x:666:666:private gecos:/home/vdr:/bin/bash"
+            return 0, "vdr"
+        report = self.report("classic-yavdr")
+        result = migrate.classic_settings_draft(report, runner)
+        self.assertEqual(result["vdr_overrides"]["recdir"], "/custom/video")
+        self.assertEqual(result["vdr_overrides"]["home"], "/home/vdr")
+        self.assertNotIn("confdir", result["vdr_overrides"])
+        self.assertEqual(result["observed_output_candidate"]["selected_frontend"], "vaapivideo")
+        self.assertNotIn("private gecos", json.dumps(result))
+
+    def test_ambiguous_output_and_unobserved_path_not_guessed(self):
+        report = self.report("classic-yavdr")
+        report["plugin_states"]["softhddevice"] = "static"
+        report["vdr_paths"]["recordings"] = {"status": "default-only", "candidate": None}
+        result = migrate.classic_settings_draft(report, lambda argv: (1, ""))
+        self.assertIsNone(result["observed_output_candidate"])
+        self.assertNotIn("recdir", result["vdr_overrides"])

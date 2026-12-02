@@ -162,11 +162,171 @@ def observe(target, runner=run, root=Path("/")):
             "note": "Inventory only. No package, service, configuration, mount or media changes. No migration or backup has been performed."}
 
 
+
+PROFILE_PACKAGES = {"suite-htpc": "vdr-suite-os-htpc",
+                    "suite-server": "vdr-suite-os-server"}
+OUTPUT_PLUGINS = {"vaapivideo", "softhddevice", "softhddevice-cuvid",
+                  "softhddevice-drm", "softhddevice-drm-gles", "softhdcuvid",
+                  "softhddrm", "softhdvaapi", "xineliboutput", "xine"}
+
+
+def profile_plan(report, runner=run):
+    """Simulate only the Suite OS metapackage transition, never apply it."""
+    packages = report["packages"]
+    installed = {name.split(":")[0] for name in packages["installed"]}
+    profiles = set(PROFILE_PACKAGES.values())
+    target = PROFILE_PACKAGES.get(report["target"])
+    remove = sorted((installed & profiles) - ({target} if target else set()))
+    install = [target] if target and target not in installed else []
+    retain = sorted(name for name in installed
+                    if (name.startswith("vdr-suite-") and name not in profiles)
+                    or name in ("vdr-plugin-suitebridge", "vdr-plugin-suiteosd"))
+    command = []
+    if install:
+        command = ["apt-get", "--simulate", "install", *install,
+                   *(name + "-" for name in remove)]
+    elif remove:
+        command = ["apt-get", "--simulate", "remove", *remove]
+    result = {"install_profiles": install, "remove_profiles": remove,
+              "retain_suite_packages": retain, "apt_simulation": {
+                  "command": command, "status": "not-needed",
+                  "changes": [], "unexpected_removals": []},
+              "note": "No purge/autoremove. Preserve independent Suite packages; "
+                      "actual upstream package closure and frontend changes are separate."}
+    simulation = result["apt_simulation"]
+    if packages.get("query_returncode") != 0:
+        simulation["status"] = "installed-state-unknown"
+        return result
+    if not command:
+        return result
+    rc, raw = runner(command)
+    changes = []
+    # Only emit package names and versions, never repository URLs or raw stderr.
+    for line in raw.splitlines():
+        match = re.match(r"^(Inst|Remv|Conf)\s+([a-z0-9][a-z0-9+.:~-]*)(?:\s|$)", line)
+        if not match:
+            continue
+        action, package = match.groups()
+        item = {"action": action, "package": package}
+        if action in ("Inst", "Conf"):
+            version = re.search(r"\(([^()\s]+)", line[match.end():])
+            if version and re.fullmatch(r"[a-zA-Z0-9.+:~\-]+", version.group(1)):
+                item["version"] = version.group(1)
+        changes.append(item)
+    unexpected = sorted({item["package"] for item in changes
+                         if item["action"] == "Remv"
+                         and item["package"].split(":")[0] not in remove})
+    simulation.update(status="simulated" if rc == 0 else "simulation-failed",
+                      returncode=rc, changes=changes, unexpected_removals=unexpected)
+    return result
+
+
+def plain_absolute(value):
+    return (isinstance(value, str) and value.startswith("/") and value != "/"
+            and ".." not in Path(value).parts
+            and not any(ord(ch) < 32 for ch in value)
+            and not any(token in value for token in ("{{", "{%", "{#")))
+
+
+def classic_settings_draft(report, runner=run):
+    """Observed overrides, not a complete or directly executable playbook config."""
+    vdr = {}
+    identity = report["vdr_identity"]
+    for key in ("uid", "gid"):
+        value = identity.get(key)
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            vdr[key] = value
+    rc, raw = runner(["getent", "passwd", "vdr"])
+    row = raw.strip().split(":") if rc == 0 else []
+    if (len(row) == 7 and row[0] == "vdr" and row[2].isdecimal()
+            and row[3].isdecimal() and int(row[2]) == vdr.get("uid")
+            and int(row[3]) == vdr.get("gid")):
+        vdr["user"] = "vdr"
+        if plain_absolute(row[5]):
+            vdr["home"] = row[5]
+        rc, group = runner(["id", "-gn", "vdr"])
+        group = group.strip()
+        if rc == 0 and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.-]*", group):
+            vdr["group"] = group
+    for observed, variable in (("configuration", "confdir"), ("recordings", "recdir")):
+        path = report["vdr_paths"].get(observed, {})
+        if path.get("status") == "observed" and plain_absolute(path.get("candidate")):
+            vdr[variable] = path["candidate"]
+    etc = report["paths"].get("/etc/vdr", {})
+    if etc.get("exists") and etc.get("kind") in ("directory", "symlink"):
+        vdr["etc_confdir"] = "/etc/vdr"
+    installed = {name.split(":")[0] for name in report["packages"]["installed"]}
+    configured_outputs = sorted(name for name, state in report["plugin_states"].items()
+                                if name in OUTPUT_PLUGINS and state in ("enabled", "static"))
+    observed_output = None
+    if len(configured_outputs) == 1:
+        name = configured_outputs[0]
+        if "vdr-plugin-" + name in installed:
+            observed_output = {"selected_frontend": name,
+                               "vdr_output_plugin": "vdr-plugin-" + name,
+                               "configured_state": report["plugin_states"][name]}
+    media = {}
+    for key, path in (("audio", "/srv/audio"), ("video", "/srv/video"),
+                      ("pictures", "/srv/picture"), ("files", "/srv/files"),
+                      ("backups", "/srv/backups")):
+        info = report["paths"].get(path, {})
+        if info.get("exists") and info.get("kind") in ("directory", "symlink"):
+            media[key] = path
+    if "recdir" in vdr:
+        media["recordings"] = vdr["recdir"]
+    return {"upstream_reference": "7abb08a4937fc1a2cb08dd6c7f7de2a223132d9e",
+            "vdr_overrides": vdr, "media_dir_observations": media,
+            "configured_outputs": configured_outputs,
+            "observed_output_candidate": observed_output,
+            "installed_vdr_plugin_packages": sorted(p for p in installed
+                                                    if p.startswith("vdr-plugin-")),
+            "unresolved": ["repositories and signed compatible VDR ABI",
+                           "remaining vdr dictionary values and actual VDR options",
+                           "DVB wait devices and DiSEqC/SCR",
+                           "selected target output, HDMI audio and input ownership",
+                           "custom media paths, frontend and network services"],
+            "note": "Merge only verified values into a complete reviewed host_vars "
+                    "configuration. Ansible may replace nested dictionaries; "
+                    "this fragment is not a runnable inventory or proof of active output."}
+
+
+def migration_plan(report, runner=run):
+    profile = profile_plan(report, runner)
+    return {"profile_transition": profile,
+            "classic_settings_draft": (classic_settings_draft(report, runner)
+                                       if report["target"] == "classic-yavdr" else None),
+            "ownership_review": {
+                "suite_htpc_dropin": report["paths"].get(
+                    "/usr/lib/systemd/system/vdr.service.d/30-vdr-suite-os-htpc.conf", {}),
+                "suite_first_boot_htpc": report["services"].get(
+                    "vdr-suite-os-first-boot@htpc.service", {}),
+                "suite_first_boot_server": report["services"].get(
+                    "vdr-suite-os-first-boot@server.service", {}),
+                "classic_frontend": report["services"].get("yavdr-frontend.service", {}),
+                "input_services": {name: report["services"].get(name, {})
+                                   for name in ("eventlircd.service", "lircd.service",
+                                                "lircd2uinput.service")},
+                "configured_output_plugins": {name: state
+                                             for name, state in report["plugin_states"].items()
+                                             if name in OUTPUT_PLUGINS}},
+            "unresolved": ["active recording/timer activity",
+                           "actual signed dependency closure and VDR ABI",
+                           "backup omissions and upstream configuration collisions",
+                           "single output/input ownership and real hardware acceptance"],
+            "note": "Read-only plan, not an executed migration. APT simulation does "
+                    "not validate upstream playbooks or real multimedia runtime."}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=TARGETS, required=True)
+    parser.add_argument("--plan", action="store_true",
+                        help="include read-only APT simulation and profile handover review")
     args = parser.parse_args()
-    print(json.dumps(observe(args.target), indent=2))
+    report = observe(args.target)
+    if args.plan:
+        report["migration_plan"] = migration_plan(report)
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

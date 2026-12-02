@@ -1,3 +1,10 @@
+vdr-suite-os (0.1~dev15) UNRELEASED; urgency=medium
+
+  * Apply selected recovery files to a separate inactive system root with previous-state capture.
+  * Add read-only profile-transition planning and APT simulation, plus classic yaVDR settings draft.
+
+ -- VDR-Suite OS contributors <noreply@github.com>  Wed, 02 Dec 2026 12:45:00 +0100
+
 vdr-suite-os (0.1~dev14) UNRELEASED; urgency=medium
 
   * Verify private migration backups and prepare selected offline recovery payloads.

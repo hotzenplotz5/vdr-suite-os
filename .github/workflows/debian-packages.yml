@@ -67,3 +67,4 @@ jobs:
           /tmp/suite-os-package/usr/bin/vdr-suite-os-backup --help
           test -x /tmp/suite-os-package/usr/bin/vdr-suite-os-recovery
           /tmp/suite-os-package/usr/bin/vdr-suite-os-recovery --help
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-migrate --target classic-yavdr --plan
