@@ -34,3 +34,4 @@ jobs:
 
           /tmp/suite-os-package/usr/bin/vdr-suite-os-hardware --profile htpc
           /tmp/suite-os-package/usr/bin/vdr-suite-os-hardware --profile server
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-configure

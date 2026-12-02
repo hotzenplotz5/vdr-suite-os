@@ -1,0 +1,178 @@
+#!/usr/bin/python3
+"""Inspect native VDR state and provision missing default media directories."""
+import argparse
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import stat
+import subprocess
+
+DEFAULT_MEDIA = ("audio", "picture", "video")
+OPTIONS = {"--video": "recordings", "-v": "recordings",
+           "--config": "configuration", "-c": "configuration"}
+DEFAULTS = {"recordings": "/srv/vdr/video", "configuration": "/var/lib/vdr"}
+
+
+def option_values(args):
+    """Extract only explicit VDR path options, never plugin arguments or secrets."""
+    result = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        key, sep, value = arg.partition("=")
+        if key in OPTIONS:
+            if not sep and i + 1 < len(args) and not args[i + 1].startswith("-"):
+                i += 1
+                value = args[i]
+            if value and value.startswith("/"):
+                result.append((OPTIONS[key], value))
+        i += 1
+    return result
+
+
+def config_values(text):
+    section = None
+    result = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line.startswith(";"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].strip()
+        elif section == "vdr":
+            # VDR argument-file values are not shell expressions. Preserve
+            # spaces literally and do not expand variables or execute anything.
+            match = re.match(r"^(--video|--config|-v|-c)(?:=|\s+)(.+)$", line)
+            if match:
+                key, value = match.groups()
+                value = value.strip()
+                if value.startswith("/"):
+                    result.append((OPTIONS[key], value))
+    return result
+
+
+def mainpid():
+    try:
+        p = subprocess.run(["systemctl", "show", "vdr.service",
+                            "--property=MainPID", "--value"],
+                           capture_output=True, text=True, timeout=5, check=False)
+        value = p.stdout.strip()
+        return int(value) if p.returncode == 0 and value.isdecimal() else 0
+    except (OSError, subprocess.TimeoutExpired):
+        return 0
+
+
+def observe(root=Path("/"), pid=0):
+    root = Path(root)
+    findings = {key: [] for key in DEFAULTS}
+    warnings = []
+    config_dir = root / "etc/vdr/conf.d"
+    try:
+        files = sorted(config_dir.glob("*.conf"))
+    except OSError as exc:
+        files = []
+        warnings.append(str(exc))
+    for file in files:
+        try:
+            values = config_values(file.read_text(errors="replace"))
+        except OSError as exc:
+            warnings.append(f"{file.name}: {exc}")
+            continue
+        for key, value in values:
+            findings[key].append({"value": value, "source": "conf.d/" + file.name})
+    # Explicit command-line path flags are stronger observations than config
+    # files. Do not claim to resolve arbitrary argument files or plugin flags.
+    if pid > 0:
+        try:
+            raw = (root / "proc" / str(pid) / "cmdline").read_bytes()
+            args = raw.decode(errors="replace").rstrip("\0").split("\0")
+            if args and Path(args[0]).name == "vdr":
+                # VDR plugin arguments may consume the following token.
+                # Remove that token before parsing top-level flags.
+                clean = []
+                skip = False
+                for arg in args[1:]:
+                    if skip:
+                        skip = False
+                        continue
+                    if arg in ("-P", "--plugin"):
+                        skip = True
+                    elif not arg.startswith(("-P", "--plugin=")):
+                        clean.append(arg)
+                for key, value in option_values(clean):
+                    findings[key].append({"value": value, "source": "running-vdr-argv"})
+        except OSError as exc:
+            warnings.append(f"VDR argv unavailable: {exc}")
+    paths = {}
+    for key, entries in findings.items():
+        distinct = sorted({entry["value"] for entry in entries})
+        paths[key] = {"observations": entries,
+                      "candidate": distinct[0] if len(distinct) == 1 else None,
+                      "default": DEFAULTS[key],
+                      "status": "observed" if len(distinct) == 1 else
+                                "ambiguous" if distinct else "default-only"}
+    media = {}
+    for name in DEFAULT_MEDIA:
+        path = root / "srv" / name
+        media["/srv/" + name] = {
+            "action": "preserve" if os.path.lexists(path) else "create-if-requested"}
+    return {"schema_version": 1, "vdr_paths": paths, "media_plan": media,
+            "warnings": warnings, "recordings_action": "preserve; never create or change here",
+            "note": "Observed path candidates are not a full effective VDR configuration."}
+
+
+def create_media(root, uid, gid):
+    """Only direct children of an existing /srv, never modify existing entries."""
+    result = {}
+    # Do not follow a redirected /srv during directory provisioning.
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    fd = os.open(Path(root) / "srv", flags)
+    try:
+        for name in DEFAULT_MEDIA:
+            label = "/srv/" + name
+            try:
+                os.mkdir(name, 0o750, dir_fd=fd)
+            except FileExistsError:
+                result[label] = "preserved"
+                continue
+            except OSError as exc:
+                result[label] = f"error: {exc}"
+                continue
+            try:
+                child = os.open(name, flags, dir_fd=fd)
+                try:
+                    os.fchown(child, uid, gid)
+                    os.fchmod(child, 0o750)
+                finally:
+                    os.close(child)
+                result[label] = "created"
+            except OSError as exc:
+                result[label] = f"created; ownership/mode error: {exc}"
+    finally:
+        os.close(fd)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--create-default-media", action="store_true",
+                        help="create only missing /srv/audio, picture and video")
+    args = parser.parse_args()
+    report = observe(pid=mainpid())
+    if args.create_default_media:
+        try:
+            account = pwd.getpwnam("vdr")
+            report["media_result"] = create_media("/", account.pw_uid, account.pw_gid)
+        except (KeyError, OSError) as exc:
+            report["media_error"] = str(exc)
+    print(json.dumps(report, indent=2))
+    if "media_error" in report or any("error:" in value for value in
+                                      report.get("media_result", {}).values()):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

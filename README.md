@@ -39,3 +39,5 @@ The read-only `python3 tools/audit_packages.py --profile htpc` (or `--profile se
 On supported Ubuntu 26.04, after configuring the three signed PPAs using Ubuntu's normal add-apt-repository tool, the target is `apt install vdr-suite-os-htpc` or `apt install vdr-suite-os-server`. No custom bootstrap, Git checkout or compiler is required for end users. Draft Debian manifests are in debian/; they are UNRELEASED and include dependencies not yet proven available. See [Debian packages](docs/debian-packages.md).
 
 The development config package includes read-only commands vdr-suite-os-status and vdr-suite-os-hardware (see [hardware discovery](docs/hardware-discovery.md)). No automatic host changes yet.
+
+Development configuration inspection: vdr-suite-os-configure; see [configuration foundation](docs/configuration-foundation.md). It is read-only by default and includes an explicitly requested directory creation operation for missing standard media paths only.

@@ -25,3 +25,5 @@ Use disposable VM snapshots and later designated hardware. Validate Suite OS -> 
 Development package build: CI builds four architecture-independent .deb files and inspects metadata and contents. It does not install their unresolved external dependencies. The status command is read-only. Package build success is not a complete appliance install or target Resolute acceptance.
 
 Hardware inventory tests use synthetic sysfs/devfs/procfs fixtures for Gemini Lake Intel, DVB, HDMI, IRMP, missing hardware, headless and non-Intel detection. Packaged diagnostic commands are executed in CI; hardware facts from the runner are not physical HTPC validation.
+
+Configuration fixtures test custom yaVDR recording paths, multiple conflicting observations, explicit runtime flags, missing configuration, existing media data/symlinks and idempotent directory creation in temporary directories. The extracted config command runs in read-only mode in CI. No write operation is run against the CI host or productive yaVDR.

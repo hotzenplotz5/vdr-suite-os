@@ -12,7 +12,8 @@ Architecture: all
 Depends: ${misc:Depends}, python3
 Description: VDR-Suite OS configuration foundation
  Package-owned host inventory and configuration resources for both profiles.
- This development version provides a read-only status command; automatic
+ This development version provides hardware and configuration inspection
+ and explicit creation of missing default media directories. Automatic
  host provisioning is not implemented yet.
 
 Package: vdr-suite-os-common
