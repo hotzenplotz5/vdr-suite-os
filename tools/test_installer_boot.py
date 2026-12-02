@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -32,6 +33,48 @@ def language_visible(raw):
     clean = ANSI.sub(b"", raw).decode("utf-8", errors="replace")
     return "English" in clean and any(x in clean for x in (
         "Deutsch", "Español", "Espanol", "Français", "Francais", "Italiano", "Portugu"))
+
+
+def serial_choice_visible(raw):
+    clean = ANSI.sub(b"", raw)
+    return b"Continue in rich mode" in clean and b"Continue in basic mode" in clean
+
+
+class SerialConsole:
+    """Bidirectional guest UART, separate from the virtual GRUB keyboard."""
+    def __init__(self, path):
+        self.socket = socket.socket(socket.AF_UNIX)
+        self.socket.settimeout(5)
+        self.socket.connect(str(path))
+        self.data = bytearray()
+
+    def read(self):
+        while select.select([self.socket], [], [], 0)[0]:
+            data = self.socket.recv(65536)
+            if not data:
+                break
+            self.data.extend(data)
+        return bytes(self.data)
+
+    def send(self, data):
+        self.socket.sendall(data)
+
+    def close(self):
+        self.socket.close()
+
+
+def advance_to_language(console, process):
+    # Subiquity has a serial rich/basic choice before language selection.
+    # Wait for the actual screen, then accept the initially focused rich mode
+    # with a single UART Enter. Never send input to the language screen.
+    if not wait_until(lambda: language_visible(console.read()) or
+                      serial_choice_visible(console.read()), 720, process):
+        raise RuntimeError("installer initial screen not observed")
+    if not language_visible(console.read()):
+        print("TEST_INSTALLER_SERIAL_MODE_CHOICE", flush=True)
+        console.send(b"\r")
+        if not wait_until(lambda: language_visible(console.read()), 120, process):
+            raise RuntimeError("installer language selection not observed after serial mode choice")
 
 
 def boot_command(grub):
@@ -111,10 +154,6 @@ def wait_until(predicate, seconds, process):
     return False
 
 
-def read_serial(path):
-    return path.read_bytes() if path.exists() else b""
-
-
 def boot(iso, firmware, profile):
     iso = iso.resolve(strict=True)
     if not iso.is_file():
@@ -126,13 +165,13 @@ def boot(iso, firmware, profile):
                         "-extract", "/boot/grub/grub.cfg", str(grub)], check=True)
         command = boot_command(grub.read_text())
         print("TEST_GRUB_COMMAND", command, flush=True)
-        serial, qmp = root / "serial.log", root / "qmp"
+        serial, qmp = root / "serial.sock", root / "qmp"
         accel = "kvm" if Path("/dev/kvm").exists() and __import__("os").access("/dev/kvm", 6) else "tcg"
         argv = ["qemu-system-x86_64", "-machine", "q35", "-accel", accel,
                 "-m", "4096", "-smp", "2", "-boot", "order=d,strict=on",
                 "-drive", f"file={iso},media=cdrom,format=raw,readonly=on",
                 "-nic", "none", "-display", "none", "-monitor", "none",
-                "-serial", f"file:{serial}", "-qmp", f"unix:{qmp},server=on,wait=off",
+                "-serial", f"unix:{serial},server=on,wait=off", "-qmp", f"unix:{qmp},server=on,wait=off",
                 "-no-reboot", "-S"]
         if firmware == "uefi":
             code = Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
@@ -143,10 +182,14 @@ def boot(iso, firmware, profile):
         print("TEST_QEMU", firmware, accel, flush=True)
         process = subprocess.Popen(argv)
         monitor = None
+        console = None
         try:
             if not wait_until(qmp.exists, 15, process):
                 raise RuntimeError("QMP socket unavailable")
             monitor = Monitor(qmp)
+            if not wait_until(serial.exists, 15, process):
+                raise RuntimeError("serial socket unavailable")
+            console = SerialConsole(serial)
             monitor.request("cont")
             # Open GRUB's own command prompt via the virtual keyboard. During
             # firmware initialization keys may be ignored; retry only until
@@ -158,7 +201,7 @@ def boot(iso, firmware, profile):
                 monitor.key("ctrl-u")
                 monitor.line("serial --unit=0 --speed=115200")
                 monitor.line("terminal_output console serial")
-                if wait_until(lambda: b"grub>" in read_serial(serial), 2, process):
+                if wait_until(lambda: b"grub>" in console.read(), 2, process):
                     found = True
                     break
             if not found:
@@ -175,6 +218,8 @@ def boot(iso, firmware, profile):
             data = read_serial(serial)
             print("SERIAL_TAIL\n" + ANSI.sub(b"", data[-24000:]).decode(
                 "utf-8", errors="replace"), flush=True)
+            if console is not None:
+                console.close()
             if monitor is not None:
                 try:
                     monitor.request("quit")
