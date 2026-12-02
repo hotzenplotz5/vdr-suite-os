@@ -58,15 +58,16 @@ if [ "$scenario" = upgrade ]; then
     test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev10'
     test -L "$unit"
     # Honor the operator's disabled unit across the upgrade.
-    deb-systemd-helper disable "vdr-suite-os-first-boot@$profile.service"
+    systemctl --root=/ disable "vdr-suite-os-first-boot@$profile.service"
     test ! -L "$unit"
     apt_fixture install -y --no-install-recommends "$profile_pkg" vdr-suite-os-common vdr-suite-os-config
     test "$(dpkg-query -W -f='${Version}' "$profile_pkg")" = '0.1~dev12'
     test "$(dpkg-query -W -f='${Version}' vdr-suite-os-common)" = '0.1~dev12'
     test "$(dpkg-query -W -f='${Version}' vdr-suite-os-config)" = '0.1~dev12'
     test ! -L "$unit"
+    echo "UPGRADE_DISABLED_INSTANCE_PRESERVED"
     # Restore the deliberately disabled test instance before normal assertions.
-    deb-systemd-helper enable "vdr-suite-os-first-boot@$profile.service"
+    systemctl --root=/ enable "vdr-suite-os-first-boot@$profile.service"
 else
     apt_fixture install -y --no-install-recommends "$profile_pkg"
 fi

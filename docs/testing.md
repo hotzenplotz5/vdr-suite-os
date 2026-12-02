@@ -51,3 +51,5 @@ OS.7 adds an isolated APT fixture-install workflow: real built OS packages, empt
 The fixture matrix additionally includes a real OS-package upgrade from the exact previous dev10 source to dev11, including preservation of a disabled first-boot unit. This is not a multimedia dependency upgrade test.
 
 The first real APT fixture matrix (46827135428, 9681d77) failed at profile postinst, not during compilation: deb-systemd-helper could not read the instantiated first-boot unit. dev12 ships the missing concrete units and tests parity; the historical upgrade fixture explicitly repairs the older package if that known error occurs. Retest results must be verified before claiming success.
+
+At 2003e161c5abe4505f12a53da209f7d8b5ac13d8, run 46828130248 built four dev12 packages and passed 93 unit tests. Run 46828130243 passed three fixture scenarios (HTPC fresh, server fresh, HTPC classic); upgrade failed after historical recovery because the fixture called deb-systemd-helper outside dpkg. Replace only the test's operator simulation with offline systemctl enable/disable. Retest pending.
