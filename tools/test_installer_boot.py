@@ -1,0 +1,202 @@
+#!/usr/bin/python3
+"""Boot an unmodified development ISO via its own GRUB in a diskless QEMU VM."""
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+
+# Only console commands required by the read-only test. No arbitrary shell input.
+KEYS = {" ": "spc", "-": "minus", "=": "equal", "/": "slash",
+        ",": "comma", ".": "dot", ";": "semicolon", "_": "shift-minus"}
+ANSI = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[()][A-Za-z0-9])")
+
+
+def key_for(character):
+    if character in KEYS:
+        return KEYS[character]
+    if "A" <= character <= "Z":
+        return "shift-" + character.lower()
+    if "a" <= character <= "z" or "0" <= character <= "9":
+        return character
+    raise ValueError(f"unsupported GRUB input character: {character!r}")
+
+
+def language_visible(raw):
+    # The kernel also prints "Welcome to Ubuntu". Require actual language
+    # options together, not just a systemd boot message or boot metadata.
+    clean = ANSI.sub(b"", raw).decode("utf-8", errors="replace")
+    return "English" in clean and any(x in clean for x in (
+        "Deutsch", "Español", "Espanol", "Français", "Francais", "Italiano", "Portugu"))
+
+
+def boot_command(grub):
+    # Use the actual first normal Ubuntu installer menu's kernel and initrd.
+    linux = re.search(r"^\s*linux\s+(/casper/vmlinuz)\s*([^\n]*)$", grub, re.M)
+    initrd = re.search(r"^\s*initrd\s+(/casper/initrd)\s*$", grub, re.M)
+    if not linux or not initrd:
+        raise ValueError("unrecognized Ubuntu installer GRUB layout")
+    args = [x for x in linux.group(2).split() if x not in ("quiet", "---")]
+    if any(x == "autoinstall" or x.startswith("autoinstall=") or x.startswith("console=")
+           for x in args):
+        raise ValueError("unexpected autoinstall or console override in base entry")
+    args += ["console=ttyS0,115200n8", "---"]
+    command = "linux " + linux.group(1) + " " + " ".join(args)
+    command += "; initrd " + initrd.group(1) + "; boot"
+    # Fail on an upstream change in GRUB syntax instead of typing guessed keys.
+    for char in command:
+        key_for(char)
+    return command
+
+
+class Monitor:
+    def __init__(self, path):
+        self.socket = socket.socket(socket.AF_UNIX)
+        self.socket.settimeout(10)
+        self.socket.connect(str(path))
+        self.stream = self.socket.makefile("rwb")
+        greeting = self.read()
+        if "QMP" not in greeting:
+            raise RuntimeError("no QMP greeting")
+        self.request("qmp_capabilities")
+
+    def read(self):
+        line = self.stream.readline()
+        if not line:
+            raise RuntimeError("QMP disconnected")
+        return json.loads(line)
+
+    def request(self, name, arguments=None):
+        data = {"execute": name}
+        if arguments is not None:
+            data["arguments"] = arguments
+        self.stream.write(json.dumps(data).encode() + b"\n")
+        self.stream.flush()
+        while True:
+            result = self.read()
+            if "error" in result:
+                raise RuntimeError(result["error"])
+            if "return" in result:
+                return result["return"]
+
+    def key(self, key):
+        result = self.request("human-monitor-command",
+                              {"command-line": "sendkey " + key + " 40"})
+        if result:
+            raise RuntimeError(result)
+        time.sleep(0.09)
+
+    def line(self, command):
+        for char in command:
+            self.key(key_for(char))
+        self.key("ret")
+
+    def close(self):
+        self.stream.close()
+        self.socket.close()
+
+
+def wait_until(predicate, seconds, process):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        if process.poll() is not None:
+            raise RuntimeError(f"QEMU exited early: {process.returncode}")
+        time.sleep(0.25)
+    return False
+
+
+def read_serial(path):
+    return path.read_bytes() if path.exists() else b""
+
+
+def boot(iso, firmware, profile):
+    iso = iso.resolve(strict=True)
+    if not iso.is_file():
+        raise ValueError("ISO must be a regular file")
+    with tempfile.TemporaryDirectory(prefix="suite-iso-boot-") as directory:
+        root = Path(directory)
+        grub = root / "grub.cfg"
+        subprocess.run(["xorriso", "-osirrox", "on", "-indev", str(iso),
+                        "-extract", "/boot/grub/grub.cfg", str(grub)], check=True)
+        command = boot_command(grub.read_text())
+        print("TEST_GRUB_COMMAND", command, flush=True)
+        serial, qmp = root / "serial.log", root / "qmp"
+        accel = "kvm" if Path("/dev/kvm").exists() and __import__("os").access("/dev/kvm", 6) else "tcg"
+        argv = ["qemu-system-x86_64", "-machine", "q35", "-accel", accel,
+                "-m", "4096", "-smp", "2", "-boot", "order=d,strict=on",
+                "-drive", f"file={iso},media=cdrom,format=raw,readonly=on",
+                "-nic", "none", "-display", "none", "-monitor", "none",
+                "-serial", f"file:{serial}", "-qmp", f"unix:{qmp},server=on,wait=off",
+                "-no-reboot", "-S"]
+        if firmware == "uefi":
+            code = Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
+            vars = Path("/usr/share/OVMF/OVMF_VARS_4M.fd")
+            shutil.copyfile(vars, root / "vars.fd")
+            argv += ["-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+                     "-drive", f"if=pflash,format=raw,file={root / 'vars.fd'}"]
+        print("TEST_QEMU", firmware, accel, flush=True)
+        process = subprocess.Popen(argv)
+        monitor = None
+        try:
+            if not wait_until(qmp.exists, 15, process):
+                raise RuntimeError("QMP socket unavailable")
+            monitor = Monitor(qmp)
+            monitor.request("cont")
+            # Open GRUB's own command prompt via the virtual keyboard. During
+            # firmware initialization keys may be ignored; retry only until
+            # a real serial GRUB prompt is observed.
+            found = False
+            for _ in range(10):
+                time.sleep(3)
+                monitor.key("c")
+                monitor.key("ctrl-u")
+                monitor.line("serial --unit=0 --speed=115200")
+                monitor.line("terminal_output console serial")
+                if wait_until(lambda: b"grub>" in read_serial(serial), 2, process):
+                    found = True
+                    break
+            if not found:
+                raise RuntimeError("could not observe GRUB command prompt")
+            print("TEST_ISO_GRUB_READY", profile, firmware, flush=True)
+            monitor.line(command)
+            # Do not send further input: stop at the real language selection.
+            if not wait_until(lambda: language_visible(read_serial(serial)), 720, process):
+                raise RuntimeError("installer language selection not observed")
+            print("INSTALLER_ISO_BOOT_PASS", profile, firmware, flush=True)
+        finally:
+            # Capture evidence on both success and failure. No writable target
+            # disk exists. Quitting the guest leaves the installation untouched.
+            data = read_serial(serial)
+            print("SERIAL_TAIL\n" + ANSI.sub(b"", data[-24000:]).decode(
+                "utf-8", errors="replace"), flush=True)
+            if monitor is not None:
+                try:
+                    monitor.request("quit")
+                except (OSError, RuntimeError):
+                    pass
+                finally:
+                    monitor.close()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--iso", type=Path, required=True)
+    parser.add_argument("--firmware", choices=("bios", "uefi"), required=True)
+    parser.add_argument("--profile", choices=("htpc", "server"), required=True)
+    args = parser.parse_args()
+    boot(args.iso, args.firmware, args.profile)
+
+
+if __name__ == "__main__":
+    main()

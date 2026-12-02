@@ -5,18 +5,23 @@ on:
     paths:
       - 'tools/render_installer.py'
       - 'tools/build_installer_iso.sh'
-      - 'tests/test_installer.py'
+      - 'tests/test_installer*.py'
+      - 'tools/test_installer_boot.py'
       - '.github/workflows/installer-iso.yml'
 permissions:
   contents: read
 jobs:
   remaster:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [htpc, server]
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y xorriso ubuntu-keyring gpgv
-      - run: python3 -m unittest discover -s tests -p test_installer.py -v
+      - run: sudo apt-get update && sudo apt-get install -y xorriso ubuntu-keyring gpgv qemu-system-x86 ovmf
+      - run: python3 -m unittest discover -s tests -p 'test_installer*.py' -v
       - name: Fetch signed official Ubuntu Server installation medium
         run: |
           mkdir -p /tmp/suite-installer
@@ -25,11 +30,19 @@ jobs:
           for file in SHA256SUMS SHA256SUMS.gpg ubuntu-26.04.1-live-server-amd64.iso; do
             curl --fail --location --retry 3 "$base/$file" -o "$file"
           done
-      - name: Remaster and inspect HTPC and server media
+      - name: Remaster and inspect profile media
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          d=/tmp/suite-installer
+          bash tools/build_installer_iso.sh "$PROFILE" "$d/ubuntu-26.04.1-live-server-amd64.iso" "$d/SHA256SUMS" "$d/SHA256SUMS.gpg" "$d/vdr-suite-os-$PROFILE-development.iso"
+      - name: Boot original remastered ISO with BIOS and UEFI
+        env:
+          PROFILE: ${{ matrix.profile }}
         run: |
           set -eu
-          d=/tmp/suite-installer
-          for profile in htpc server; do
-            bash tools/build_installer_iso.sh "$profile" "$d/ubuntu-26.04.1-live-server-amd64.iso" "$d/SHA256SUMS" "$d/SHA256SUMS.gpg" "$d/vdr-suite-os-$profile-development.iso"
-            rm "$d/vdr-suite-os-$profile-development.iso"
+          iso="/tmp/suite-installer/vdr-suite-os-$PROFILE-development.iso"
+          for firmware in bios uefi; do
+            python3 tools/test_installer_boot.py --iso "$iso" --profile "$PROFILE" --firmware "$firmware"
           done
+          rm "$iso"
