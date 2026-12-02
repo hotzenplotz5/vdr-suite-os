@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# dpkg calls preinst install (not upgrade) when reinstalling a removed
+# package with residual configuration. postinst configure alone cannot
+# distinguish this case from an upgrade.
+if [ "$1" = install ] && [ -n "${2:-}" ]; then
+    mkdir -p -m 0700 /var/lib/vdr-suite-os
+    (umask 077; : > /var/lib/vdr-suite-os/reinstall-htpc)
+fi
+
+#DEBHELPER#
+exit 0

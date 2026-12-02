@@ -8,5 +8,10 @@ if [ "$1" = purge ]; then
     deb-systemd-helper purge vdr-suite-os-first-boot@htpc.service >/dev/null || true
 fi
 
+# A failed or removed installation must not leave a reinstall marker.
+case "$1" in
+    remove|purge|abort-install) rm -f /var/lib/vdr-suite-os/reinstall-htpc ;;
+esac
+
 #DEBHELPER#
 exit 0

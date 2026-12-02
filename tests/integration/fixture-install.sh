@@ -1,6 +1,7 @@
 #!/bin/bash
 # Real APT/dpkg transactions in an ephemeral container only. No real VDR stack.
 set -euo pipefail
+trap 'echo "FIXTURE_INSTALL_FAIL line $LINENO" >&2' ERR
 test -f /.dockerenv
 test -f /fixture/FIXTURE-ONLY
 profile="$1"
@@ -210,6 +211,7 @@ PY
     # the existing classic host marker; ownership handover is a separate step.
     assert_plan suite-htpc vdr-suite-os-htpc ""
     apply_profile suite-htpc
+    echo "PROFILE_REINSTALL_TRANSACTION_COMPLETE"
     test -L "$unit"
     test -e "$unit"
     test ! -L "$other_unit"
@@ -244,6 +246,15 @@ fi
 apt_fixture remove -y "$profile_pkg"
 test ! -L "$unit"
 test ! -e "$native"
+# Reinstall without purge first: residual package state must not suppress
+# first-boot scheduling. Exercise both HTPC and server in the existing matrix.
+apt_fixture install -y --no-install-recommends "$profile_pkg"
+test -L "$unit"
+test -e "$unit"
+test ! -e "/var/lib/vdr-suite-os/reinstall-$profile"
+echo "PROFILE_REINSTALL_WITHOUT_PURGE_PASS $profile"
+apt_fixture remove -y "$profile_pkg"
+test ! -L "$unit"
 apt_fixture purge -y "$profile_pkg"
 test -f /srv/audio/fixture.txt
 test -f /var/lib/vdr/remote.conf

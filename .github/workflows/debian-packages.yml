@@ -46,6 +46,7 @@ jobs:
             test -f "/tmp/suite-os-package/usr/lib/systemd/system/vdr-suite-os-first-boot@$pkg.service"
             mkdir -p "/tmp/suite-os-control-$pkg"
             dpkg-deb -e "../vdr-suite-os-${pkg}_${version}_all.deb" "/tmp/suite-os-control-$pkg"
+            sh -n "/tmp/suite-os-control-$pkg/preinst"
             sh -n "/tmp/suite-os-control-$pkg/postinst"
             sh -n "/tmp/suite-os-control-$pkg/postrm"
           done

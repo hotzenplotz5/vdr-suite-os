@@ -1,3 +1,11 @@
+vdr-suite-os (0.1~dev16) UNRELEASED; urgency=medium
+
+  * Schedule profile first boot again after removal and reinstallation without purge.
+  * Preserve operator-disabled first boot across ordinary package upgrades.
+  * Exercise remove/reinstall for both profiles and retain all migration assertions.
+
+ -- VDR-Suite OS contributors <noreply@github.com>  Wed, 02 Dec 2026 14:02:00 +0100
+
 vdr-suite-os (0.1~dev15) UNRELEASED; urgency=medium
 
   * Apply selected recovery files to a separate inactive system root with previous-state capture.
