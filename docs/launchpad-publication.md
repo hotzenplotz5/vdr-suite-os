@@ -13,7 +13,7 @@ Target archive: ppa:hotzenplotz5/vdr-suite; first release series resolute, amd64
 | vdr-plugin-mp3 | hotzenplotz5/vdr-plugin-mp3 | installed 0.10.5+git20261201172629.622e53b0a2b2-1~resolute1; verify existing archive build and origin before reupload |
 | vdr-plugin-image-next | hotzenplotz5/vdr-plugin-image-nex | installed 0.7.0~rc1-1; retain fork, identify exact tested packaging branch and publishable source |
 | vdr-plugin-web | hotzenplotz5/vdr-plugin-web | installed patched 0.0.1+git20261126-b621852-1yavdr1+vdrsuite2; coordinate compatible HbbTV set |
-| cefbrowser, remotetranscode | respective hotzenplotz5 forks | locally built and installed; public PPA publication previously deferred pending upstream feedback; respect this decision until maintainer explicitly revises it; verify CEF redistribution notices and build resources |
+| cefbrowser, remotetranscode | respective hotzenplotz5 forks | locally built and installed; maintainer now explicitly requests publication of full HbbTV environment; public redistribution remains pending upstream license clarification and CEF notices; verify build resources |
 | patched osdteletext / restfulapi | existing upstream or fork as appropriate | audit which patches are required and whether already shipped by Seahawk; no redundant package by default |
 | vdr-suite-os-common, vdr-suite-os-htpc, vdr-suite-os-server, vdr-suite-os-config | hotzenplotz5/vdr-suite-os | UNRELEASED draft manifests; dependency closure and configuration pending |
 
@@ -25,4 +25,24 @@ Target archive: ppa:hotzenplotz5/vdr-suite; first release series resolute, amd64
 4. Verify signed archive metadata and candidate origins; simulate both profiles in a clean Resolute environment and test installed features. Include every released supported Suite addon in both profiles; no silent omission for unavailable packages.
 5. Publish the OS metapackages only once their dependency lists reflect the resolved package set. Installer and ISO use the same APT-managed set.
 
-Track package state as unknown / source ready / uploaded / building / published / installation verified, with links and exact versions as evidence. Current table is a work inventory, not a claim that packages are absent or a permission to publish HbbTV against the earlier decision. No Kodi or VNSI default. No changes to productive yaVDR.
+Track package state as unknown / source ready / uploaded / building / published / installation verified, with links and exact versions as evidence. Current table is a work inventory, not a claim that packages are absent. The maintainer explicitly includes MP3, Image Next and the complete HbbTV stack in the publication objective; this does not establish third-party redistribution rights. No Kodi or VNSI default. No changes to productive yaVDR.
+
+
+## Priority publication workstream (2026-12-02)
+
+Publish all missing own plugins and addons before the complete OS release; in particular MP3, Image Next and all three HbbTV components. This is part of OS.1, alongside OS configuration work, not a deferred ISO task. Preserve the existing forks and the full HTPC dependency list.
+
+Latest checked GitHub source snapshots (candidate refs, not proven installed versions or selected releases):
+
+| Component | Ref | Finding |
+|---|---|---|
+| MP3 | [master 9e84f05](https://github.com/hotzenplotz5/vdr-plugin-mp3/tree/9e84f05a35a3fad755007648c66959285196fd18) | Existing Ubuntu source-package staging and rebuild/install CI; Seahawk workflow explicitly expects VDR 2.8.4, whereas OS draft targets 2.8.3. Resolve coherent ABI across all plugins before selecting the publication build. |
+| Image Next | [master 9da2b4a](https://github.com/hotzenplotz5/vdr-plugin-image-nex/tree/9da2b4a72005ed6b1c75b215979d7b25b310f392) | Existing debian/control still depends on libskindesignerapi-dev and cdbs. Reconcile previously tested modernization revision and packaging; do not assume master is the tested runtime. Retain the fork. |
+| HbbTV VDR plugin | [work/vdr-suite-hbbtv-runtime-v1 479a6c7](https://github.com/hotzenplotz5/vdr-plugin-web/tree/479a6c7971235d5566c9009237f0bb74dccfc2fa) | Debian source package declares VDR ABI dependencies. Verify against tested compatible runtime set and signed archive. |
+| CEF browser | [packaging/rellla-fixes faa6396](https://github.com/hotzenplotz5/cefbrowser/tree/faa6396331fd68e88cc7b5cb6ecd4c370d5473ac) | Debian packaging exists; depends on vdr-plugin-web; bundles CEF 126. Review redistribution rights, notices, provenance and Launchpad source/build size constraints. |
+| Remote transcoder | [packaging/rellla-fixes 73f75bb](https://github.com/hotzenplotz5/remotetranscode/tree/73f75bb79e5e9d8f58fa30c0285a7923251b6294) | Debian packaging exists; depends on ffmpeg, vdr-plugin-web and cefbrowser. Verify same Thrift/socket contract and redistribution rights. |
+| SuiteOSD | [main 3bf8e03](https://github.com/hotzenplotz5/vdr-plugin-suiteosd/tree/3bf8e03132593622174e0c403a7f784e6f92e889) | Debian packaging exists; publication not verified, select tested ABI-compatible release. |
+
+HbbTV source and runtime must be coherent. The reviewed [Suite HbbTV installation guide at a967ff4](https://github.com/hotzenplotz5/vdr-suite/blob/a967ff4a60dfed771e0c730b340bb262a9a209fa/docs/hbbtv-installation.md) explicitly records that the original cefbrowser and remotetranscode projects lack an unambiguous project-wide redistribution license. Clarify the permission before public source or binary uploads; a maintainer decision to include the feature cannot grant upstream rights. Do not silently drop HbbTV. Prepare compatible source packages using existing packaging branches; after rights are established, publish web, cefbrowser, remotetranscode in dependency order and verify the actual published versions. No license changes to upstream or invented licensing.
+
+Launchpad package page, API archive and Resolute binary index were retried on 2026-12-02; none was accessible from the current web environment. No claim of missing or published packages from that failure. No upload performed. Verify existing archive publications before new uploads, using the authorized existing publishing workflow and actual source/binary build logs. Do not switch OS to 2.8.4 just to satisfy the MP3 workflow until the entire package set has been checked.

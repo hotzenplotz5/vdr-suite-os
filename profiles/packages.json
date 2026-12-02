@@ -150,5 +150,21 @@
     "htpc": "vdr-suite-os-htpc",
     "server": "vdr-suite-os-server",
     "htpc_output": "vdr-plugin-vaapivideo"
+  },
+  "publication": {
+    "target_ppa": "hotzenplotz5/vdr-suite",
+    "series": "resolute",
+    "priority": [
+      "vdr-plugin-mp3",
+      "vdr-plugin-image-next",
+      "vdr-plugin-web",
+      "cefbrowser",
+      "remotetranscode",
+      "vdr-plugin-suiteosd"
+    ],
+    "scope": "all missing own packages and released addons",
+    "status": "archive availability unverified; no upload performed",
+    "abi_note": "MP3 master packaging workflow expects 2.8.4; OS reference 2.8.3; resolve coherent ABI before publication",
+    "hbbtv_note": "full publication requested; upstream redistribution rights for cefbrowser/remotetranscode remain unclear per Suite HbbTV installation guide"
   }
 }

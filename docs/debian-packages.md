@@ -9,7 +9,7 @@ After adding the signed Ubuntu-compatible Seahawk resolute-main, Seahawk vdr-2.8
 - vdr-suite-os-server: common, no explicit TV output stack.
 - vdr-suite-os-config: package-owned configuration resources and vdr-suite-os-status (read-only host/profile inventory). No service changes, device grabs, storage mutation or automatic activation yet.
 
-The strict draft dependency list intentionally exposes missing components rather than silently installing a reduced appliance. APT availability, actual ABI and installation closure must still be verified. No HbbTV publication is authorized by this draft. Music addon binary name remains pending until upstream packaging exists. Alternative output and remote stack will be resolved in the hardware work; the current HTPC target is Intel vaapivideo.
+The strict draft dependency list intentionally exposes missing components rather than silently installing a reduced appliance. APT availability, actual ABI and installation closure must still be verified. The maintainer explicitly requests full HbbTV publication; upstream redistribution permission for cefbrowser/remotetranscode still needs clarification (see launchpad-publication.md). Music addon binary name remains pending until upstream packaging exists. Alternative output and remote stack will be resolved in the hardware work; the current HTPC target is Intel vaapivideo.
 
 Build in an isolated packaging environment with debhelper:
     dpkg-buildpackage -us -uc -b

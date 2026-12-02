@@ -43,3 +43,5 @@ Reference package inventory now confirms the two Seahawk source indexes and inst
 Own packages must be published as coherent Resolute/VDR ABI builds before offering a complete installation. See [Launchpad publication plan](launchpad-publication.md). Do not build plugins on end-user systems as an implicit fallback for absent packages.
 
 Draft Debian manifests now exist (UNRELEASED). The inventory and manifest are checked against one another by offline tests; they deliberately retain the full HTPC target including not-yet-published HbbTV packages. This is not a resolved or publicly installable package set. The normal Ubuntu add-apt-repository mechanism replaces the proposed custom bootstrap. See [Debian packages](debian-packages.md).
+
+Publication of MP3, Image Next and the complete HbbTV stack is a priority OS.1 task. Current MP3 CI expects VDR 2.8.4, while this draft uses the 2.8.3 reference; select one verified ABI family across the stack. See launchpad-publication.md. No silent reduction of HTPC features.
