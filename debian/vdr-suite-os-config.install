@@ -4,3 +4,4 @@ bin/vdr-suite-os-hardware usr/bin/
 bin/vdr-suite-os-configure usr/bin/
 bin/vdr-suite-os-tv usr/bin/
 bin/vdr-suite-os-setup usr/bin/
+bin/vdr-suite-os-suite usr/bin/

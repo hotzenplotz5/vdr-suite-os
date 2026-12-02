@@ -19,6 +19,8 @@ class SetupTests(unittest.TestCase):
             data = {}
             if name == "status":
                 data["installed_profile_packages"] = ["vdr-suite-os-" + p for p in profiles]
+            if name == "suite":
+                data = {"first_run": {"status": "unit-invocation-completed"}}
             if name == "tv":
                 data = {"status_query": {"returncode": 0},
                         "plugin_states": {"vaapivideo": "enabled"},
@@ -35,7 +37,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(report["status"], "inspected")
         self.assertEqual(report["profile"], "htpc")
         self.assertEqual(calls, [("status", ()), ("hardware", ("--profile", "htpc")),
-                                 ("configure", ()), ("tv", ())])
+                                 ("configure", ()), ("suite", ()), ("tv", ())])
         self.assertFalse(report["operations"])
 
     def test_server_never_calls_tv(self):
@@ -43,16 +45,17 @@ class SetupTests(unittest.TestCase):
         report = setup.setup(apply=True, runner=run)
         self.assertEqual(report["status"], "implemented-steps-completed")
         self.assertFalse(any(name == "tv" for name, args in calls))
-        self.assertEqual(calls[-1], ("configure", ("--create-default-media",)))
+        self.assertEqual(calls[-2:], [("configure", ("--create-default-media",)),
+                                     ("suite", ("--first-run",))])
         self.assertTrue(report["pending"])
 
     def test_htpc_apply_orders_media_then_plugins(self):
         run, calls = self.runner()
         report = setup.setup(apply=True, runner=run)
         self.assertEqual(report["status"], "implemented-steps-completed")
-        self.assertEqual(calls[-2:], [("configure", ("--create-default-media",)),
-                                     ("tv", ("--apply",))])
-        self.assertEqual(len(report["operations"]), 2)
+        self.assertEqual(calls[-3:], [("configure", ("--create-default-media",)),
+                                     ("tv", ("--apply",)), ("suite", ("--first-run",))])
+        self.assertEqual(len(report["operations"]), 3)
 
     def test_missing_plugins_do_not_modify_host(self):
         run, calls = self.runner(missing=True)
@@ -71,6 +74,12 @@ class SetupTests(unittest.TestCase):
         report = setup.setup(apply=True, runner=run)
         self.assertEqual(report["status"], "tv-configuration-incomplete")
         self.assertEqual(len(report["operations"]), 2)
+
+    def test_first_run_failure_preserves_prior_operation_report(self):
+        run, calls = self.runner(fail=("suite", ("--first-run",)))
+        report = setup.setup(apply=True, runner=run)
+        self.assertEqual(report["status"], "suite-first-run-incomplete")
+        self.assertEqual(len(report["operations"]), 3)
 
     def test_no_profile_or_both_do_not_guess(self):
         for profiles in ((), ("htpc", "server")):

@@ -1,0 +1,107 @@
+#!/usr/bin/python3
+"""Inspect Suite packages and delegate local onboarding to its packaged service."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+PACKAGES = ("vdr-suite-daemon", "vdr-suite-backend-agent",
+            "vdr-plugin-suitebridge", "vdr-suite-addon-media-tools",
+            "vdr-suite-addon-image")
+MUSIC_PACKAGE = "vdr-suite-addon-music"
+UNITS = ("vdr.service", "vdr-suite-daemon.service",
+         "vdr-suite-backend-agent.service", "vdr-suite-first-run.service",
+         "vdr-suite-first-run.path", "nginx.service")
+HELPER = "/usr/sbin/vdr-suite-backend-agent-autostart"
+FIRST_RUN = "vdr-suite-first-run.service"
+STATE_PATTERN = re.compile(r"^LOCAL_BACKEND_SETUP=([A-Z_]+)$", re.M)
+
+
+def run(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=145,
+                           check=False, env={**os.environ, "LC_ALL": "C"})
+        # The caller selects only non-secret status fields. Never expose raw
+        # helper output, config files, journal contents or credentials.
+        return {"returncode": p.returncode, "stdout": p.stdout.strip()}
+    except (OSError, subprocess.TimeoutExpired):
+        return {"returncode": None, "stdout": ""}
+
+
+def package_state(name, runner):
+    r = runner(["dpkg-query", "-W", "-f=${db:Status-Abbrev}\t${Version}", name])
+    status, _, version = r["stdout"].partition("\t")
+    installed = r["returncode"] == 0 and status.startswith("ii")
+    return {"installed": installed, "version": version if installed else None,
+            "query_returncode": r["returncode"]}
+
+
+def unit_state(name, runner):
+    r = runner(["systemctl", "show", "--property=LoadState,ActiveState,Result", name])
+    fields = {}
+    if r["returncode"] == 0:
+        for line in r["stdout"].splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key in ("LoadState", "ActiveState", "Result"):
+                fields[key] = value
+    return {"load": fields.get("LoadState"), "active": fields.get("ActiveState"),
+            "result": fields.get("Result"), "query_returncode": r["returncode"]}
+
+
+def observe(runner=run, root=Path("/")):
+    packages = {name: package_state(name, runner) for name in (*PACKAGES, MUSIC_PACKAGE)}
+    units = {name: unit_state(name, runner) for name in UNITS}
+    helper_exists = (root / HELPER.lstrip("/")).is_file()
+    state, rc = None, None
+    if helper_exists:
+        r = runner([HELPER, "--setup-status"])
+        rc = r["returncode"]
+        matches = STATE_PATTERN.findall(r["stdout"])
+        if rc == 0 and len(matches) == 1:
+            state = matches[0]
+    return {"schema_version": 1, "packages": packages, "services": units,
+            "local_backend_setup": {"state": state, "query_returncode": rc,
+                                    "helper_present": helper_exists},
+            "nginx_snippet_present": (root / "etc/nginx/snippets/vdr-suite.conf").is_file(),
+            "addon_activation": "not inspected; use existing Suite administrator interface",
+            "note": "Package presence, unit state and identity presence do not prove readiness."}
+
+
+def first_run(report, runner=run, root=Path("/")):
+    """Ask the existing Suite unit to run once; never manage Agent identity."""
+    state = report["local_backend_setup"]["state"]
+    if state == "IDENTITY_PRESENT":
+        return {"status": "existing-identity-preserved", "requested": False}
+    unit = report["services"][FIRST_RUN]
+    if (unit["load"] != "loaded" or
+            report["services"]["vdr.service"]["active"] != "active" or
+            report["services"]["vdr-suite-daemon.service"]["active"] != "active" or
+            state not in ("CONFIGURATION_REQUIRED", "ENROLLMENT_REQUIRED",
+                          "ENROLLMENT_PENDING")):
+        return {"status": "deferred", "requested": False,
+                "observed_state": state}
+    result = runner(["systemctl", "start", FIRST_RUN])
+    after = observe(runner, root)
+    return {"status": "unit-invocation-completed" if result["returncode"] == 0 else
+                      "unit-invocation-failed",
+            "requested": True, "returncode": result["returncode"],
+            "after": after,
+            "note": "The Suite unit may defer setup successfully; inspect actual Suite health."}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--first-run", action="store_true",
+                        help="request the existing Suite first-run unit when applicable")
+    args = parser.parse_args()
+    report = observe()
+    if args.first_run:
+        report["first_run"] = first_run(report)
+    print(json.dumps(report, indent=2))
+    return 1 if report.get("first_run", {}).get("status") == "unit-invocation-failed" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

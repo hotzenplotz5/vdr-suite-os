@@ -1,3 +1,10 @@
+vdr-suite-os (0.1~dev5) UNRELEASED; urgency=medium
+
+  * Integrate the existing Suite first-run unit and package diagnostics.
+  * Keep administrator and add-on activation in their owning Suite components.
+
+ -- VDR-Suite OS contributors <noreply@github.com>  Wed, 02 Dec 2026 06:00:00 +0100
+
 vdr-suite-os (0.1~dev4) UNRELEASED; urgency=medium
 
   * Combine the implemented host and HTPC configuration steps in one setup command.

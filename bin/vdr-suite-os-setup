@@ -43,7 +43,7 @@ def setup(requested=None, apply=False, runner=run_tool):
               "profile": None, "diagnostics": {}, "operations": [],
               "pending": ["effective recording configuration and mounts",
                           "native service startup and hardware access",
-                          "existing Suite first-run activation"]}
+                          "actual Suite readiness, administrator and add-on activation"]}
     status = runner("status")
     report["diagnostics"]["status"] = status
     installed = (status["data"].get("installed_profile_packages", [])
@@ -57,6 +57,7 @@ def setup(requested=None, apply=False, runner=run_tool):
     diagnostics = report["diagnostics"]
     diagnostics["hardware"] = runner("hardware", ("--profile", profile))
     diagnostics["configure"] = runner("configure")
+    diagnostics["suite"] = runner("suite")
     if profile == "htpc":
         diagnostics["tv"] = runner("tv")
         report["pending"] += ["HDMI/ALSA selection and VPP validation",
@@ -95,9 +96,15 @@ def setup(requested=None, apply=False, runner=run_tool):
         if not usable(tv) or tv["data"].get("apply_result", {}).get("status") != "configured":
             report["status"] = "tv-configuration-incomplete"
             return report
+    first_run = runner("suite", ("--first-run",))
+    operations.append({"step": "existing-suite-first-run", "result": first_run})
+    if not usable(first_run) or first_run["data"].get("first_run", {}).get("status") not in (
+            "unit-invocation-completed", "existing-identity-preserved", "deferred"):
+        report["status"] = "suite-first-run-incomplete"
+        return report
     report["status"] = "implemented-steps-completed"
     report["note"] = ("Only existing implemented steps completed; not full appliance readiness. "
-                      "No explicit service restart, storage change or Suite activation performed.")
+                      "The existing Suite first-run may defer; no VDR restart, storage changes or add-on activation requested.")
     return report
 
 

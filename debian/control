@@ -13,7 +13,7 @@ Depends: ${misc:Depends}, python3
 Description: VDR-Suite OS configuration foundation
  Package-owned host inventory and configuration resources for both profiles.
  This development version provides hardware and configuration inspection
- and an explicit shared setup command for implemented media and TV steps.
+ and an explicit shared setup command for implemented media, TV and Suite first-run steps.
  Automatic package-triggered host provisioning is not implemented yet.
 
 Package: vdr-suite-os-common

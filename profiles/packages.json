@@ -98,7 +98,13 @@
     "pending": [
       "music-addon"
     ],
-    "activation": "existing Suite flows; no automatic jobs"
+    "activation": "existing Suite flows; no automatic jobs",
+    "music_source_manifest": {
+      "package": "vdr-suite-addon-music",
+      "state": "scaffold",
+      "source_ref": "a967ff4a60dfed771e0c730b340bb262a9a209fa",
+      "note": "metadata declares package name; root debian/control does not yet build it; not an install dependency until released"
+    }
   },
   "native_image": {
     "package": "vdr-plugin-image-next",

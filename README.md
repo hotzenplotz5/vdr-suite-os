@@ -45,3 +45,5 @@ Development configuration inspection: vdr-suite-os-configure; see [configuration
 Native HTPC diagnostics and explicit plugin configuration: vdr-suite-os-tv (see [native TV output](docs/native-tv-output.md)). Not yet automatically executed on installation.
 
 Shared development setup command: vdr-suite-os-setup --profile htpc (or server) combines the existing diagnostics. Explicit --apply runs only implemented steps on a prepared test system with the corresponding metapackage installed. See [shared setup](docs/shared-setup.md); automatic APT lifecycle and full readiness remain pending.
+
+Development 0.1~dev5 integrates the existing Suite first-run service and provides package/unit inventory via vdr-suite-os-suite. See [Suite integration](docs/suite-integration.md). No duplicate enrollment or addon activation implementation.

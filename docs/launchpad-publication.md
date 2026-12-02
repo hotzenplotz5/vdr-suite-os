@@ -8,7 +8,7 @@ Target archive: ppa:hotzenplotz5/vdr-suite; first release series resolute, amd64
 |---|---|---|
 | vdr-suite-daemon, vdr-suite-backend-agent, vdr-plugin-suitebridge | hotzenplotz5/vdr-suite | root debian/control declares them; check existing builds/publication and ABI |
 | vdr-suite-addon-media-tools, vdr-suite-addon-image | hotzenplotz5/vdr-suite | declared; check published versions and complete installation set |
-| Music addon | hotzenplotz5/vdr-suite | source under development; finalize release packaging, do not invent binary name |
+| Music addon | hotzenplotz5/vdr-suite | modules/music/addon.json declares vdr-suite-addon-music (scaffold); absent from root debian/control at a967ff4; finalize runtime packaging before adding dependency |
 | vdr-plugin-suiteosd | hotzenplotz5/vdr-plugin-suiteosd | installed 0.9.29~dev; select tested release and verify publication |
 | vdr-plugin-mp3 | hotzenplotz5/vdr-plugin-mp3 | installed 0.10.5+git20261201172629.622e53b0a2b2-1~resolute1; verify existing archive build and origin before reupload |
 | vdr-plugin-image-next | hotzenplotz5/vdr-plugin-image-nex | installed 0.7.0~rc1-1; retain fork, identify exact tested packaging branch and publishable source |
