@@ -6,7 +6,7 @@ test -f /fixture/FIXTURE-ONLY
 profile="$1"
 scenario="$2"
 case "$profile:$scenario" in
-    htpc:fresh|server:fresh|htpc:classic|htpc:upgrade) ;;
+    htpc:fresh|server:fresh|htpc:classic|htpc:upgrade|htpc:transition) ;;
     *) echo "Unsupported fixture scenario" >&2; exit 2 ;;
 esac
 export DEBIAN_FRONTEND=noninteractive
@@ -131,6 +131,105 @@ PY
     test "$(cat /var/lib/vdr/remote.conf)" = 'LIRC.Up KEY_UP'
     grep -Fx -- '--video=/existing-recordings' /etc/vdr/conf.d/06-vdr-recordings.conf
 done
+if [ "$scenario" = transition ]; then
+    # Use the same local-only indexes for the installed read-only planner.
+    # This file exists only in this disposable container.
+    printf 'Dir::Etc::sourcelist "/tmp/suite-fixture.list";\nDir::Etc::sourceparts "-";\n' \
+        >/etc/apt/apt.conf.d/99suite-fixture
+    mkdir -p /var/lib/vdr-suite/backend-agent /srv/vdr/video /etc/vdr
+    printf 'fixture-identity\n' >/var/lib/vdr-suite/backend-agent/identity
+    printf 'fixture-recording\n' >/srv/vdr/video/recording.ts
+    printf 'fixture-channels\n' >/var/lib/vdr/channels.conf
+    printf 'fixture-timers\n' >/var/lib/vdr/timers.conf
+    printf 'fixture-diseqc\n' >/etc/vdr/diseqc.conf
+    python3 - <<'PY'
+import sqlite3
+with sqlite3.connect("/var/lib/vdr-suite/vdr-suite.db") as db:
+    db.execute("CREATE TABLE state (value TEXT)")
+    db.execute("INSERT INTO state VALUES ('fixture-user')")
+PY
+    sha256sum /var/lib/vdr-suite/vdr-suite.db /var/lib/vdr-suite/backend-agent/identity \
+        /srv/vdr/video/recording.ts /var/lib/vdr/channels.conf /var/lib/vdr/timers.conf \
+        /etc/vdr/diseqc.conf /var/lib/vdr/remote.conf /srv/audio/fixture.txt \
+        /etc/vdr/conf.d/06-vdr-recordings.conf >/tmp/transition-preserved.sha
+    uid_gid="$(id -u vdr):$(id -g vdr)"
+    assert_preserved() {
+        sha256sum -c /tmp/transition-preserved.sha
+        test "$(id -u vdr):$(id -g vdr)" = "$uid_gid"
+        test "$(stat -c '%a' /srv/audio)" = 751
+        for p in vdr-suite-os-common vdr-suite-os-config vdr-suite-daemon \
+                 vdr-suite-backend-agent vdr-suite-addon-image vdr-suite-addon-media-tools \
+                 vdr-plugin-suitebridge vdr; do
+            test "$(dpkg-query -W -f='${db:Status-Status}' "$p")" = installed
+        done
+        test "$(dpkg --audit)" = ""
+    }
+    assert_plan() {
+        local target="$1" install="$2" remove="$3"
+        vdr-suite-os-migrate --target "$target" --plan >/tmp/transition-plan.json
+        python3 - "$install" "$remove" <<'PY'
+import json
+import sys
+from pathlib import Path
+plan = json.loads(Path("/tmp/transition-plan.json").read_text())["migration_plan"]["profile_transition"]
+assert plan["install_profiles"] == ([sys.argv[1]] if sys.argv[1] else []), plan
+assert plan["remove_profiles"] == ([sys.argv[2]] if sys.argv[2] else []), plan
+assert plan["apt_simulation"]["status"] == "simulated", plan
+assert not plan["apt_simulation"]["unexpected_removals"], plan
+assert "vdr-suite-daemon" in plan["retain_suite_packages"], plan
+PY
+    }
+    # HTPC -> server: remove the profile, not its shared packages or data.
+    assert_plan suite-server vdr-suite-os-server vdr-suite-os-htpc
+    apt_fixture install -y --no-install-recommends vdr-suite-os-server vdr-suite-os-htpc-
+    test ! -L "$unit"
+    test ! -e "$native"
+    test -L "$other_unit"
+    test -e "$other_unit"
+    assert_preserved
+    # Server -> classic-marker baseline: no upstream playbook is executed.
+    assert_plan classic-yavdr "" vdr-suite-os-server
+    apt_fixture remove -y vdr-suite-os-server
+    test ! -L "$other_unit"
+    test ! -L "$unit"
+    test ! -e "$native"
+    assert_preserved
+    mkdir -p /etc/yavdr
+    touch /etc/yavdr/autoinstalled
+    # Return to Suite HTPC without purge. The first-boot process must preserve
+    # the existing classic host marker; ownership handover is a separate step.
+    assert_plan suite-htpc vdr-suite-os-htpc ""
+    apt_fixture install -y --no-install-recommends vdr-suite-os-htpc
+    test -L "$unit"
+    test -e "$unit"
+    test ! -L "$other_unit"
+    test -f "$native"
+    vdr-suite-os-first-boot --profile htpc
+    python3 - <<'PY'
+import json
+from pathlib import Path
+assert json.loads(Path("/var/lib/vdr-suite-os/first-boot-htpc.json").read_text())["status"] == "existing-yavdr-preserved"
+PY
+    test -f /etc/yavdr/autoinstalled
+    assert_preserved
+    # Exercise installed backup/recovery commands against a separate target.
+    mkdir /tmp/transition-offline-root
+    vdr-suite-os-backup --destination /tmp/transition-backup
+    vdr-suite-os-recovery --backup /tmp/transition-backup \
+        --destination /tmp/transition-recovery \
+        --restore-to /tmp/transition-offline-root \
+        --select /var/lib/vdr/channels.conf \
+        --select /var/lib/vdr-suite/vdr-suite.db
+    cmp /var/lib/vdr/channels.conf /tmp/transition-offline-root/var/lib/vdr/channels.conf
+    python3 - <<'PY'
+import sqlite3
+with sqlite3.connect("/tmp/transition-offline-root/var/lib/vdr-suite/vdr-suite.db") as db:
+    assert db.execute("SELECT value FROM state").fetchall() == [("fixture-user",)]
+PY
+    assert_preserved
+    echo "FIXTURE_PROFILE_TRANSITION_PASS"
+    exit 0
+fi
 # Real removal and purge, not autoremove: retain dependencies and user data.
 apt_fixture remove -y "$profile_pkg"
 test ! -L "$unit"
