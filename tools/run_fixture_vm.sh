@@ -10,11 +10,14 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 image=ubuntu-26.04-server-cloudimg-amd64.img
-base=https://cloud-images.ubuntu.com/releases/resolute/release
+base=https://cloud-images.ubuntu.com/releases/resolute/release-20261108
 curl --fail --location --retry 3 "$base/SHA256SUMS" -o SHA256SUMS
+curl --fail --location --retry 3 "$base/SHA256SUMS.gpg" -o SHA256SUMS.gpg
+gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg SHA256SUMS.gpg SHA256SUMS
 curl --fail --location --retry 3 "$base/$image" -o "$image"
 awk -v file="$image" '$2 == file || $2 == "*" file {print}' SHA256SUMS >selected.sha256
 test -s selected.sha256
+cat selected.sha256
 sha256sum --check selected.sha256
 qemu-img info "$image"
 qemu-img resize "$image" 12G
@@ -48,7 +51,8 @@ timeout 20m qemu-system-x86_64 "${accel[@]}" -m 3072 -smp 2 \
     -drive "file=$image,format=qcow2,if=virtio" \
     -drive file=seed.img,format=raw,if=virtio,readonly=on \
     -drive file=fixture.iso,format=raw,media=cdrom,readonly=on \
-    -nic user,model=virtio-net-pci -display none -serial stdio -monitor none \
+    -nic user,model=virtio-net-pci,restrict=on -display none -serial stdio -monitor none \
     2>&1 | tee "$repo/fixture-vm-$profile.log"
 grep -F "FIXTURE_VM_PROVISION_PASS $profile" "$repo/fixture-vm-$profile.log"
 grep -F "FIXTURE_VM_BOOT_PASS $profile" "$repo/fixture-vm-$profile.log"
+if grep -E "FIXTURE_VM_(PROVISION|BOOT)_FAIL" "$repo/fixture-vm-$profile.log"; then exit 1; fi

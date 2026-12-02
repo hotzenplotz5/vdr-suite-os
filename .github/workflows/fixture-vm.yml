@@ -22,7 +22,7 @@ jobs:
         profile: [htpc, server]
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y build-essential debhelper dpkg-dev qemu-system-x86 qemu-utils cloud-image-utils genisoimage
+      - run: sudo apt-get update && sudo apt-get install -y build-essential debhelper dpkg-dev qemu-system-x86 qemu-utils cloud-image-utils genisoimage ubuntu-keyring gpgv
       - run: dpkg-buildpackage -us -uc -b
       - name: Create temporary fixture archive
         run: python3 tools/build_fixture_archive.py --source .. --archive /tmp/suite-fixture --version "$(dpkg-parsechangelog -S Version)"
