@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# A profile install schedules a first-boot run. Do not invoke the setup
+# synchronously while dpkg still owns its transaction.
+if [ "$1" = configure ] && [ -z "${2:-}" ]; then
+    deb-systemd-helper enable vdr-suite-os-first-boot@server.service >/dev/null
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload || true
+    fi
+fi
+
+#DEBHELPER#
+exit 0

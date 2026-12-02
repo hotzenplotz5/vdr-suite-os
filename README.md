@@ -47,3 +47,5 @@ Native HTPC diagnostics and explicit plugin configuration: vdr-suite-os-tv (see 
 Shared development setup command: vdr-suite-os-setup --profile htpc (or server) combines the existing diagnostics. Explicit --apply runs only implemented steps on a prepared test system with the corresponding metapackage installed. See [shared setup](docs/shared-setup.md); automatic APT lifecycle and full readiness remain pending.
 
 Development 0.1~dev5 integrates the existing Suite first-run service and provides package/unit inventory via vdr-suite-os-suite. See [Suite integration](docs/suite-integration.md). No duplicate enrollment or addon activation implementation.
+
+Development 0.1~dev6 includes the [first-boot baseline](docs/first-boot.md), scheduled by initial profile package installation. Full unattended appliance provisioning remains under development.

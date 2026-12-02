@@ -14,7 +14,8 @@ Description: VDR-Suite OS configuration foundation
  Package-owned host inventory and configuration resources for both profiles.
  This development version provides hardware and configuration inspection
  and an explicit shared setup command for implemented media, TV and Suite first-run steps.
- Automatic package-triggered host provisioning is not implemented yet.
+ Includes a package-triggered first-boot baseline; full provisioning
+ and native output configuration remain under development.
 
 Package: vdr-suite-os-common
 Architecture: all
@@ -42,7 +43,7 @@ Description: common VDR-Suite OS appliance components
 
 Package: vdr-suite-os-htpc
 Architecture: all
-Depends: ${misc:Depends},
+Depends: ${misc:Depends}, init-system-helpers,
  vdr-suite-os-common (= ${binary:Version}),
  vdr-plugin-vaapivideo,
  vdr-plugin-suiteosd,
@@ -61,7 +62,7 @@ Description: complete VDR-Suite OS native television profile
 
 Package: vdr-suite-os-server
 Architecture: all
-Depends: ${misc:Depends}, vdr-suite-os-common (= ${binary:Version})
+Depends: ${misc:Depends}, init-system-helpers, vdr-suite-os-common (= ${binary:Version})
 Description: complete VDR-Suite OS headless server profile
  Suite web interface, VDR and the complete shared add-on set without
  explicitly requesting a local television output stack.

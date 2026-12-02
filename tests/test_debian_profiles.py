@@ -31,9 +31,9 @@ class DebianProfiles(unittest.TestCase):
         self.assertEqual(deps["vdr-suite-os-common"],
                          common | {"vdr-suite-os-config", "${misc:Depends}"})
         self.assertEqual(deps["vdr-suite-os-htpc"],
-                         tv | {"vdr-suite-os-common", "${misc:Depends}"})
+                         tv | {"vdr-suite-os-common", "${misc:Depends}", "init-system-helpers"})
         self.assertEqual(deps["vdr-suite-os-server"],
-                         {"vdr-suite-os-common", "${misc:Depends}"})
+                         {"vdr-suite-os-common", "${misc:Depends}", "init-system-helpers"})
 
     def test_no_explicit_legacy_or_streamdev(self):
         deps = package_dependencies()

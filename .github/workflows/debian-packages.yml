@@ -4,6 +4,7 @@ on:
     paths:
       - 'debian/**'
       - 'bin/**'
+      - 'systemd/**'
       - 'profiles/**'
       - 'tests/**'
       - 'tools/**'
@@ -39,3 +40,11 @@ jobs:
           /tmp/suite-os-package/usr/bin/vdr-suite-os-setup --profile htpc
           /tmp/suite-os-package/usr/bin/vdr-suite-os-setup --profile server
           /tmp/suite-os-package/usr/bin/vdr-suite-os-suite
+          test -x /tmp/suite-os-package/usr/bin/vdr-suite-os-first-boot
+          test -f /tmp/suite-os-package/usr/lib/systemd/system/vdr-suite-os-first-boot@.service
+          for pkg in htpc server; do
+            mkdir -p "/tmp/suite-os-control-$pkg"
+            dpkg-deb -e "../vdr-suite-os-${pkg}_${version}_all.deb" "/tmp/suite-os-control-$pkg"
+            sh -n "/tmp/suite-os-control-$pkg/postinst"
+            sh -n "/tmp/suite-os-control-$pkg/postrm"
+          done

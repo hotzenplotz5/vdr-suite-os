@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    deb-systemd-helper disable vdr-suite-os-first-boot@htpc.service >/dev/null || true
+fi
+if [ "$1" = purge ]; then
+    deb-systemd-helper purge vdr-suite-os-first-boot@htpc.service >/dev/null || true
+fi
+
+#DEBHELPER#
+exit 0

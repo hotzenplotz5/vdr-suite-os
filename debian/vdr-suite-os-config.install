@@ -5,3 +5,5 @@ bin/vdr-suite-os-configure usr/bin/
 bin/vdr-suite-os-tv usr/bin/
 bin/vdr-suite-os-setup usr/bin/
 bin/vdr-suite-os-suite usr/bin/
+bin/vdr-suite-os-first-boot usr/bin/
+systemd/vdr-suite-os-first-boot@.service usr/lib/systemd/system/

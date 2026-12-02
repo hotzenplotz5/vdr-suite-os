@@ -1,0 +1,102 @@
+#!/usr/bin/python3
+"""Package-triggered first-boot inventory and safe additive setup."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+TOOLS = Path(__file__).resolve().parent
+PROFILES = ("htpc", "server")
+STATE = Path("/var/lib/vdr-suite-os")
+
+
+def run_tool(name, args=()):
+    try:
+        p = subprocess.run([str(TOOLS / ("vdr-suite-os-" + name)), *args],
+                           capture_output=True, text=True, timeout=180, check=False)
+        data = json.loads(p.stdout)
+        if not isinstance(data, dict):
+            raise ValueError("not a JSON object")
+        return {"returncode": p.returncode, "data": data}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {"returncode": None, "data": None}
+
+
+def good(result):
+    return result.get("returncode") == 0 and isinstance(result.get("data"), dict)
+
+
+def lifecycle(profile, runner=run_tool, root=Path("/")):
+    """Never infer permission to convert an existing VDR from package presence."""
+    report = {"schema_version": 1, "profile": profile, "operations": [],
+              "status": "inspection-pending"}
+    status = runner("status")
+    if not good(status):
+        report["status"] = "status-unavailable"
+        return report
+    installed = status["data"].get("installed_profile_packages", [])
+    expected = "vdr-suite-os-" + profile
+    if installed != [expected]:
+        report["status"] = "profile-selection-required"
+        report["installed_profiles"] = installed
+        return report
+    # yaVDR's own marker is documented upstream. Absence of the marker is
+    # not proof that the machine is fresh or that a native conversion is safe.
+    classic = os.path.lexists(root / "etc/yavdr/autoinstalled")
+    report["yavdr_marker_present"] = classic
+    inspection = runner("setup", ("--profile", profile))
+    if not good(inspection) or inspection["data"].get("status") != "inspected":
+        report["status"] = "inspection-incomplete"
+        return report
+    # Store only a small, non-secret summary; never persist raw helper output.
+    report["pending"] = inspection["data"].get("pending", [])
+    if classic:
+        report["status"] = "existing-yavdr-preserved"
+        return report
+    media = runner("configure", ("--create-default-media",))
+    report["operations"].append({"step": "default-media", "returncode": media["returncode"]})
+    if not good(media):
+        report["status"] = "media-configuration-failed"
+        return report
+    report["media_result"] = media["data"].get("media_result", {})
+    # The Suite package already owns automatic local enrollment. Do not
+    # change native output, credentials or addon activation at boot.
+    report["status"] = "automatic-baseline-completed"
+    report["pending"] += ["native profile ownership and output configuration",
+                          "web access configuration and real runtime acceptance"]
+    return report
+
+
+def persist(report, state=STATE):
+    state = Path(state)
+    target = state / ("first-boot-" + report["profile"] + ".json")
+    # systemd StateDirectory supplies the root-owned private directory.
+    fd, temporary = tempfile.mkstemp(prefix=".first-boot-", dir=state)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(report, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=PROFILES, required=True)
+    args = parser.parse_args()
+    report = lifecycle(args.profile)
+    persist(report)
+    print(json.dumps(report, indent=2))
+    return 0 if report["status"] in ("automatic-baseline-completed",
+                                      "existing-yavdr-preserved",
+                                      "profile-selection-required") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
