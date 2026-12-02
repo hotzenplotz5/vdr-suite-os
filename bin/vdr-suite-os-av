@@ -1,0 +1,197 @@
+#!/usr/bin/python3
+"""Conservative initial HDMI audio selection for native vaapivideo."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import tempfile
+
+TOOLS = Path(__file__).resolve().parent
+STATE = Path("/var/lib/vdr-suite-os")
+MARKER = "av-prepared"
+ALSA_ID = re.compile(r"[A-Za-z0-9_]+")
+
+
+def read(path):
+    try:
+        return path.read_text().strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def tool(name, args=()):
+    try:
+        p = subprocess.run([str(TOOLS / ("vdr-suite-os-" + name)), *args],
+                           capture_output=True, text=True, timeout=30, check=False)
+        data = json.loads(p.stdout)
+        return data if p.returncode == 0 and isinstance(data, dict) else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
+
+
+def audio_candidates(root):
+    # ELD indexes are NOT ALSA PCM device numbers. Do not equate eld#0.0
+    # with hw:0,0. Only select a card with one HDMI playback PCM and one
+    # valid ELD; any multi-port ambiguity is left to explicit configuration.
+    cards = {}
+    for line in read(root / "proc/asound/pcm").splitlines():
+        m = re.match(r"^(\d+)-(\d+):\s*(.*)$", line)
+        if not m:
+            continue
+        card, pcm, label = m.groups()
+        if re.search(r"\b(?:HDMI|DisplayPort)\b", label, re.I) and re.search(r"\bplayback\s+[1-9]\d*", label):
+            cards.setdefault(int(card), []).append(int(pcm))
+    candidates = []
+    for card, pcms in sorted(cards.items()):
+        directory = root / "proc/asound" / f"card{card}"
+        card_id = read(directory / "id")
+        valid = []
+        for eld in sorted(directory.glob("eld#*")):
+            fields = dict(line.split(None, 1) for line in read(eld).splitlines()
+                          if len(line.split(None, 1)) == 2)
+            if fields.get("monitor_present") == "1" and fields.get("eld_valid") == "1":
+                valid.append(eld.name)
+        if len(pcms) == 1 and len(valid) == 1 and ALSA_ID.fullmatch(card_id):
+            candidates.append({"card_id": card_id, "pcm": pcms[0],
+                               "device": f"plughw:CARD={card_id},DEV={pcms[0]}"})
+    # Any additional HDMI PCM card or port makes the mapping uncertain.
+    return candidates if len(cards) == 1 else []
+
+
+def plugin_config(root):
+    directory = root / "etc/vdr/conf.d"
+    sections = []
+    try:
+        files = sorted(directory.iterdir())
+        for path in files:
+            if path.name.startswith(".") or path.suffix != ".conf":
+                continue
+            if path.is_dir():
+                continue
+            content = path.read_text()
+            lines = content.splitlines(keepends=True)
+            in_section = False
+            for index, line in enumerate(lines):
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                if stripped.startswith("[") and stripped.endswith("]"):
+                    in_section = stripped == "[vaapivideo]"
+                    if in_section:
+                        sections.append({"path": path, "content": content,
+                                         "line": index, "arguments": False})
+                elif in_section:
+                    sections[-1]["arguments"] = True
+    except (OSError, UnicodeError):
+        return None, "configuration-unavailable"
+    if len(sections) != 1:
+        return None, "vaapivideo-section-not-unique"
+    section = sections[0]
+    if section["arguments"]:
+        return None, "existing-plugin-arguments-preserved"
+    try:
+        target = section["path"].resolve(strict=True)
+        allowed = (root / "etc/vdr").resolve(strict=True)
+        if not target.is_relative_to(allowed) or not target.is_file():
+            return None, "configuration-outside-vdr"
+        section["target"] = target
+    except OSError:
+        return None, "configuration-unavailable"
+    return section, "empty-vaapivideo-section"
+
+
+def observe(root=Path("/"), runner=tool):
+    root = Path(root)
+    status = runner("status")
+    hw = runner("hardware", ("--profile", "htpc"))
+    tv = runner("tv")
+    facts = hw.get("hardware", {})
+    connected = [c["name"] for c in facts.get("display_connectors", [])
+                 if c.get("status") == "connected" and c.get("name")]
+    candidates = audio_candidates(root)
+    section, config_status = plugin_config(root)
+    report = {"schema_version": 1, "connected_displays": connected,
+              "audio_candidates": candidates, "config_status": config_status,
+              "proposal": None,
+              "note": "No DRM modeset or audio playback performed; VPP and sound remain unverified."}
+    if status.get("installed_profile_packages") != ["vdr-suite-os-htpc"]:
+        report["status"] = "htpc-profile-not-selected"
+    elif os.path.lexists(root / "etc/yavdr/autoinstalled"):
+        report["status"] = "existing-yavdr-preserved"
+    elif hw.get("suggestions", {}).get("output_candidate") != "vdr-plugin-vaapivideo":
+        report["status"] = "intel-output-not-observed"
+    elif (tv.get("status_query", {}).get("returncode") != 0
+          or tv.get("plugin_states", {}).get("vaapivideo") not in ("enabled", "static")
+          or tv.get("plan", {}).get("static_output_conflicts")
+          or any(c[1] == "disable" for c in tv.get("plan", {}).get("commands", []))):
+        report["status"] = "native-output-not-established"
+    elif not section:
+        report["status"] = config_status
+    elif (len(facts.get("gpus", [])) != 1 or len(connected) != 1
+          or not re.fullmatch(r"card\d+-(?:HDMI-A|DP)-\d+", connected[0])
+          or len(candidates) != 1):
+        report["status"] = "display-or-audio-ambiguous"
+    else:
+        report["status"] = "audio-candidate"
+        report["proposal"] = candidates[0]["device"]
+    return report, section
+
+
+def write_audio(section, device):
+    target = section["target"]
+    # Modify only the existing empty plugin section, not another plugin
+    # invocation. Preserve symlink, other sections, permissions and owner.
+    original = section["content"]
+    lines = original.splitlines(keepends=True)
+    index = section["line"]
+    if not lines[index].endswith("\n"):
+        lines[index] += "\n"
+    lines.insert(index + 1, "--audio=" + device + "\n")
+    fd, temporary = tempfile.mkstemp(prefix=".suite-os-av-", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            info = target.stat()
+            os.fchown(stream.fileno(), info.st_uid, info.st_gid)
+            os.fchmod(stream.fileno(), stat.S_IMODE(info.st_mode))
+            stream.writelines(lines)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if target.read_text() != original:
+            return False
+        os.replace(temporary, target)
+        return True
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def apply(root=Path("/"), state=STATE, runner=tool):
+    report, section = observe(root, runner)
+    if os.path.lexists(state / MARKER):
+        return {**report, "status": "previous-preparation-preserved"}
+    if report["status"] != "audio-candidate":
+        return report
+    try:
+        if not write_audio(section, report["proposal"]):
+            return {**report, "status": "configuration-changed"}
+        with (state / MARKER).open("x") as stream:
+            stream.write("initial-audio-configured\n")
+    except OSError:
+        return {**report, "status": "configuration-write-incomplete"}
+    return {**report, "status": "configured"}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    report = apply() if args.apply else observe()[0]
+    print(json.dumps(report, indent=2))
+    return 1 if report["status"] in ("configuration-write-incomplete", "configuration-changed") else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

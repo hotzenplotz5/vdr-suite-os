@@ -55,3 +55,5 @@ Development HTTPS site integration: [web access](docs/web-access.md). The OS use
 Development 0.1~dev8 adds [native HTPC preparation before VDR starts](docs/native-prepare.md), preserving existing output choices and using a one-time completion report.
 
 Development 0.1~dev9 adds [IRMP/eventlircd remote preparation](docs/remote-prepare.md) before VDR starts, using existing input services and preserving configured routes.
+
+Development 0.1~dev10 adds [conservative HDMI audio preparation](docs/av-prepare.md) in the existing vaapivideo configuration before VDR starts.

@@ -1,0 +1,13 @@
+[Unit]
+Description=VDR-Suite OS initial HDMI audio preparation
+After=local-fs.target vdr-suite-os-native-prepare.service
+Before=vdr.service
+ConditionPathExists=/usr/bin/vdr-suite-os-av
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vdr-suite-os-av --apply
+TimeoutStartSec=180
+StateDirectory=vdr-suite-os
+StateDirectoryMode=0700
+UMask=0077
