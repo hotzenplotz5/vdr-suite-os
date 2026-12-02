@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'tools/render_installer.py'
+      - 'tools/render_combined_installer.py'
       - 'tools/build_installer_iso.sh'
       - 'tests/test_installer*.py'
       - 'tools/test_installer_boot.py'
@@ -21,7 +22,7 @@ jobs:
         firmware: [bios, uefi]
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y xorriso ubuntu-keyring gpgv qemu-system-x86 ovmf
+      - run: sudo apt-get update && sudo apt-get install -y xorriso ubuntu-keyring gpgv qemu-system-x86 ovmf grub-common
       - run: python3 -m unittest discover -s tests -p 'test_installer*.py' -v
       - name: Fetch signed official Ubuntu Server installation medium
         run: |
@@ -31,18 +32,18 @@ jobs:
           for file in SHA256SUMS SHA256SUMS.gpg ubuntu-26.04.1-live-server-amd64.iso; do
             curl --fail --location --retry 3 "$base/$file" -o "$file"
           done
-      - name: Remaster and inspect profile media
+      - name: Remaster and inspect combined media
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
           d=/tmp/suite-installer
-          bash tools/build_installer_iso.sh "$PROFILE" "$d/ubuntu-26.04.1-live-server-amd64.iso" "$d/SHA256SUMS" "$d/SHA256SUMS.gpg" "$d/vdr-suite-os-$PROFILE-development.iso"
+          bash tools/build_installer_iso.sh combined "$d/ubuntu-26.04.1-live-server-amd64.iso" "$d/SHA256SUMS" "$d/SHA256SUMS.gpg" "$d/vdr-suite-os-combined-development.iso"
       - name: Boot original remastered ISO with BIOS and UEFI
         env:
           PROFILE: ${{ matrix.profile }}
           FIRMWARE: ${{ matrix.firmware }}
         run: |
           set -eu
-          iso="/tmp/suite-installer/vdr-suite-os-$PROFILE-development.iso"
+          iso="/tmp/suite-installer/vdr-suite-os-combined-development.iso"
           python3 tools/test_installer_boot.py --iso "$iso" --profile "$PROFILE" --firmware "$FIRMWARE"
           rm "$iso"

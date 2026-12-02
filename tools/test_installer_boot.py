@@ -77,8 +77,20 @@ def advance_to_language(console, process):
             raise RuntimeError("installer language selection not observed after serial mode choice")
 
 
-def boot_command(grub):
-    # Use the actual first normal Ubuntu installer menu's kernel and initrd.
+def boot_command(grub, profile=None):
+    # Select the real requested menu entry on combined media.
+    if " --id vdr-suite-os-" in grub:
+        if profile not in ("htpc", "server"):
+            raise ValueError("combined ISO requires explicit profile selection")
+        entry = re.search(r"^menuentry[^\n]* --id vdr-suite-os-" + profile +
+                          r" \{\s*\n(.*?)^\}", grub, re.M | re.S)
+        if not entry:
+            raise ValueError("selected GRUB profile not found")
+        grub = entry.group(1)
+        expected = "subiquity.autoinstallpath=/cdrom/vdr-suite-os/" + profile + ".yaml"
+        if grub.split().count(expected) != 1:
+            raise ValueError("wrong profile path in selected menu entry")
+    # Use the actual installer kernel and initrd.
     linux = re.search(r"^\s*linux\s+(/casper/vmlinuz)\s*([^\n]*)$", grub, re.M)
     initrd = re.search(r"^\s*initrd\s+(/casper/initrd)\s*$", grub, re.M)
     if not linux or not initrd:
@@ -174,7 +186,19 @@ def boot_once(iso, firmware, profile, initial_delay):
         grub = root / "grub.cfg"
         subprocess.run(["xorriso", "-osirrox", "on", "-indev", str(iso),
                         "-extract", "/boot/grub/grub.cfg", str(grub)], check=True)
-        command = boot_command(grub.read_text())
+        grub_text = grub.read_text()
+        command = boot_command(grub_text, profile)
+        if " --id vdr-suite-os-" in grub_text:
+            selected = root / "selected.yaml"
+            subprocess.run(["xorriso", "-osirrox", "on", "-indev", str(iso),
+                            "-extract", "/vdr-suite-os/" + profile + ".yaml",
+                            str(selected)], check=True)
+            data = json.loads(selected.read_text())["autoinstall"]
+            if data["interactive-sections"] != ["*"] or "storage" in data or "identity" in data:
+                raise ValueError("unexpected non-interactive installer configuration")
+            if data["late-commands"][-1][-1] != "vdr-suite-os-" + profile:
+                raise ValueError("wrong selected profile metapackage")
+            print("TEST_ISO_PROFILE_CONFIG", profile, flush=True)
         print("TEST_GRUB_COMMAND", command, flush=True)
         serial, qmp = root / "serial.sock", root / "qmp"
         accel = "kvm" if Path("/dev/kvm").exists() and __import__("os").access("/dev/kvm", 6) else "tcg"

@@ -6,7 +6,7 @@ if [ "$#" != 5 ]; then
     exit 2
 fi
 profile=$1
-case "$profile" in htpc|server) ;; *) exit 2 ;; esac
+case "$profile" in htpc|server|combined) ;; *) exit 2 ;; esac
 for path in "$2" "$3" "$4"; do test -f "$path"; done
 base=$(realpath "$2")
 sums=$(realpath "$3")
@@ -27,27 +27,41 @@ awk -v file="$name" '$2 == file || $2 == "*" file {print}' "$sums" >"$tmp/base.s
 test "$(wc -l <"$tmp/base.sha256")" -eq 1
 (cd "$(dirname "$base")" && sha256sum --check "$tmp/base.sha256")
 cat "$tmp/base.sha256"
-python3 "$repo/tools/render_installer.py" --profile "$profile" --output "$tmp/autoinstall.yaml"
 xorriso -indev "$base" -report_el_torito plain -report_system_area plain
 # Refuse to replace an already customized installer. Base image must be an
 # original signed Ubuntu ISO. The signed digest also covers existing files.
 xorriso -osirrox on -indev "$base" -extract /md5sum.txt "$tmp/original-md5sum.txt"
-# xorriso preserves the original read-only file mode. Build a new writable
-# manifest instead of appending to the extracted ISO file.
-cat "$tmp/original-md5sum.txt" >"$tmp/md5sum.txt"
-(cd "$tmp" && md5sum ./autoinstall.yaml >>md5sum.txt)
-# Keep all original boot provisions and the original Ubuntu volume identifier.
-# Only add autoinstall.yaml and update the media checksum manifest.
-# Write to a temporary regular file first, then move to the requested output.
+# Create writable new manifest; never modify the original ISO.
+if [ "$profile" = combined ]; then
+    xorriso -osirrox on -indev "$base" -extract /boot/grub/grub.cfg "$tmp/original-grub.cfg"
+    python3 "$repo/tools/render_combined_installer.py" --grub "$tmp/original-grub.cfg" \
+        --manifest "$tmp/original-md5sum.txt" --output "$tmp"
+    grub-script-check "$tmp/grub.cfg"
+    maps=(-map "$tmp/grub.cfg" /boot/grub/grub.cfg -map "$tmp/vdr-suite-os" /vdr-suite-os)
+else
+    python3 "$repo/tools/render_installer.py" --profile "$profile" --output "$tmp/autoinstall.yaml"
+    cat "$tmp/original-md5sum.txt" >"$tmp/md5sum.txt"
+    (cd "$tmp" && md5sum ./autoinstall.yaml >>md5sum.txt)
+    maps=(-map "$tmp/autoinstall.yaml" /autoinstall.yaml)
+fi
 xorriso -indev "$base" -outdev "$tmp/remastered.iso" \
-    -map "$tmp/autoinstall.yaml" /autoinstall.yaml \
-    -map "$tmp/md5sum.txt" /md5sum.txt \
+    "${maps[@]}" -map "$tmp/md5sum.txt" /md5sum.txt \
     -boot_image any replay -commit -end
-xorriso -osirrox on -indev "$tmp/remastered.iso" \
-    -extract /autoinstall.yaml "$tmp/readback.yaml" \
-    -extract /md5sum.txt "$tmp/readback.md5"
-cmp "$tmp/autoinstall.yaml" "$tmp/readback.yaml"
+xorriso -osirrox on -indev "$tmp/remastered.iso" -extract /md5sum.txt "$tmp/readback.md5"
 cmp "$tmp/md5sum.txt" "$tmp/readback.md5"
+if [ "$profile" = combined ]; then
+    xorriso -osirrox on -indev "$tmp/remastered.iso" \
+        -extract /boot/grub/grub.cfg "$tmp/readback-grub.cfg" \
+        -extract /vdr-suite-os "$tmp/readback-profiles"
+    cmp "$tmp/grub.cfg" "$tmp/readback-grub.cfg"
+    for p in htpc server; do
+        cmp "$tmp/vdr-suite-os/$p.yaml" "$tmp/readback-profiles/$p.yaml"
+    done
+    grub-script-check "$tmp/readback-grub.cfg"
+else
+    xorriso -osirrox on -indev "$tmp/remastered.iso" -extract /autoinstall.yaml "$tmp/readback.yaml"
+    cmp "$tmp/autoinstall.yaml" "$tmp/readback.yaml"
+fi
 xorriso -indev "$tmp/remastered.iso" -report_el_torito plain -report_system_area plain
 # mv -n may silently skip a target. Require our file to have been moved.
 mv -n -- "$tmp/remastered.iso" "$output"

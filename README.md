@@ -65,3 +65,5 @@ OS.7: [isolated APT fixture installation tests](docs/fixture-install.md) exercis
 OS.7 now includes [bootable QEMU fixtures](docs/fixture-vm.md) for actual systemd ordering on Ubuntu 26.04; no release ISO or real multimedia runtime is implied.
 
 OS.8: [interactive installer ISO development](docs/installer-iso.md) reuses the real metapackages through Subiquity, with separate HTPC/server media variants and operator-controlled storage/identity.
+
+The combined development ISO provides HTPC and server choices in one GRUB menu, retaining original Ubuntu entries and interactive storage selection. See [installer ISO](docs/installer-iso.md).
