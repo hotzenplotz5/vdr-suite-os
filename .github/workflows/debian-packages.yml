@@ -63,3 +63,5 @@ jobs:
           test -f /tmp/suite-os-htpc-package/usr/lib/systemd/system/vdr-suite-os-home.service
           /tmp/suite-os-package/usr/bin/vdr-suite-os-migrate --target classic-yavdr
           /tmp/suite-os-package/usr/bin/vdr-suite-os-migrate --target suite-htpc
+          test -x /tmp/suite-os-package/usr/bin/vdr-suite-os-backup
+          /tmp/suite-os-package/usr/bin/vdr-suite-os-backup --help
