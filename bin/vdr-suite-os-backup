@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
 import sqlite3
 import stat
 import tarfile
@@ -16,14 +17,21 @@ import time
 TREES = ("/etc/vdr", "/etc/vdr-suite", "/etc/yavdr", "/etc/lirc",
          "/etc/eventlircd.d", "/etc/nginx/sites-available", "/etc/nginx/sites-enabled",
          "/etc/systemd/system/vdr.service.d", "/etc/apt/sources.list.d",
+         "/etc/systemd/system/lircd.service.d", "/etc/systemd/system/yavdr-xorg.service.d",
+         "/etc/systemd/system/headless-session@.service.d",
+         "/etc/systemd/system/headless-session@vdr.service.d", "/etc/X11/xorg.conf.d",
          "/var/lib/vdr/plugins", "/var/lib/vdr-suite/backend-agent")
 FILES = ("/etc/default/vdr", "/etc/default/vdr-suite-daemon", "/etc/fstab",
          "/etc/apt/sources.list", "/etc/nginx/snippets/vdr-suite.conf",
          "/etc/nginx/nginx.conf", "/etc/systemd/system/vdr-suite-daemon.service",
-         "/etc/systemd/system/vdr-suite-backend-agent.service")
+         "/etc/systemd/system/vdr-suite-backend-agent.service",
+         "/etc/systemd/system/yavdr-xorg.service", "/etc/systemd/system/headless-session@.service",
+         "/etc/rc_maps.cfg", "/etc/X11/xorg.conf")
 NATIVE = ("channels.conf", "timers.conf", "setup.conf", "remote.conf",
           "keymacros.conf", "scr.conf", "diseqc.conf", "svdrphosts.conf",
           "sources.conf", "commands.conf", "reccmds.conf")
+HOME_FILES = (".Xresources", ".lircrc", ".config/headless-session",
+              ".config/openbox/autostart", ".config/openbox/rc.xml", ".config/pulse/client.conf")
 DB = "/var/lib/vdr-suite/vdr-suite.db"
 NATIVE_DIRS = ("/etc/vdr", "/var/lib/vdr", "/home/vdr")
 MAX_FILE = 64 * 1024 * 1024
@@ -67,7 +75,7 @@ def mountpoints(root):
     return result
 
 
-def create_backup(destination, root=Path("/"), configuration=None):
+def create_backup(destination, root=Path("/"), configuration=None, vdr_home=None):
     root = Path(root).resolve()
     destination = Path(destination).absolute()
     if configuration is not None:
@@ -76,12 +84,21 @@ def create_backup(destination, root=Path("/"), configuration=None):
             raise ValueError("configuration directory must be a specific absolute path")
     else:
         custom = None
-    dirs = set(NATIVE_DIRS)
+    if vdr_home is None and root == Path("/"):
+        try:
+            vdr_home = pwd.getpwnam("vdr").pw_dir
+        except KeyError:
+            pass
+    home = Path(vdr_home or "/home/vdr")
+    if not home.is_absolute() or ".." in home.parts or home == Path("/"):
+        raise ValueError("VDR home must be a specific absolute path")
+    dirs = set(NATIVE_DIRS) | {str(home)}
     if custom:
         dirs.add(str(custom))
     explicit = set(FILES)
     explicit.update(folder.rstrip("/") + "/" + name for folder in dirs for name in NATIVE)
-    trees = set(TREES)
+    explicit.update(str(home / name) for name in HOME_FILES)
+    trees = set(TREES) | {str(home / ".config/systemd/user")}
     # Destination may not be inside any source tree or selected configuration.
     resolved_dest = destination.resolve()
     for scope in trees | dirs | {"/var/lib/vdr-suite"}:
@@ -201,9 +218,10 @@ def main():
     parser.add_argument("--destination", required=True, type=Path,
                         help="new private directory in an existing backup location")
     parser.add_argument("--configuration", help="explicit additional native VDR config directory")
+    parser.add_argument("--vdr-home", help="explicit VDR home if different from the account home")
     args = parser.parse_args()
     try:
-        result = create_backup(args.destination, configuration=args.configuration)
+        result = create_backup(args.destination, configuration=args.configuration, vdr_home=args.vdr_home)
     except (OSError, ValueError, RuntimeError, sqlite3.Error, tarfile.TarError):
         # No credential-bearing exception strings or file contents in console.
         print(json.dumps({"state": "backup-failed",

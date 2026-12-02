@@ -89,3 +89,22 @@ class BackupTests(unittest.TestCase):
             with tarfile.open(dest / "configuration.tar") as tar:
                 self.assertIn("custom/timers.conf", tar.getnames())
                 self.assertNotIn("custom/movie.ts", tar.getnames())
+
+
+    def test_scoped_classic_frontend_and_custom_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "host"
+            home = root / "custom/vdr"
+            (home / ".config/systemd/user").mkdir(parents=True)
+            (home / ".config/systemd/user/yavdr-frontend.service").write_text("UNIT")
+            (home / ".lircrc").write_text("REMOTE")
+            (home / "movie.ts").write_text("MEDIA")
+            (root / "etc/systemd/system").mkdir(parents=True)
+            (root / "etc/systemd/system/yavdr-xorg.service").write_text("XORG")
+            dest = Path(tmp) / "backup"
+            backup.create_backup(dest, root, vdr_home="/custom/vdr")
+            with tarfile.open(dest / "configuration.tar") as tar:
+                self.assertIn("custom/vdr/.config/systemd/user/yavdr-frontend.service", tar.getnames())
+                self.assertIn("custom/vdr/.lircrc", tar.getnames())
+                self.assertIn("etc/systemd/system/yavdr-xorg.service", tar.getnames())
+                self.assertNotIn("custom/vdr/movie.ts", tar.getnames())

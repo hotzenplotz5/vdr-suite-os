@@ -66,7 +66,12 @@ class MigrationInventoryTests(unittest.TestCase):
             self.assertEqual(report["vdr_identity"], {"uid": 666, "gid": 666})
             self.assertNotIn("SECRET", json.dumps(report))
             self.assertNotIn("PRIVATE CHANNELS", json.dumps(report))
-            self.assertTrue(all(c[0] != "systemctl" or c[1] == "show" for c in calls))
+            self.assertTrue(all(c[0] != "systemctl" or "show" in c for c in calls))
+            self.assertIn(["systemctl", "--user", "--machine=vdr@.host", "show",
+                           "yavdr-frontend.service", "-p", "LoadState", "-p", "ActiveState",
+                           "-p", "UnitFileState", "-p", "SubState"], calls)
+            self.assertIn("yavdr-frontend.service", report["vdr_user_services"])
+            self.assertNotIn("yavdr-frontend.service", report["services"])
             self.assertTrue(all("--apply" not in c for c in calls))
             self.assertEqual((root / "custom/channels.conf").read_text(), "PRIVATE CHANNELS")
 

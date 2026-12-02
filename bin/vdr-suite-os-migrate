@@ -17,6 +17,9 @@ PATHS = (
     "/etc/systemd/system/vdr.service.d",
     "/usr/lib/systemd/system/vdr.service.d/30-vdr-suite-os-htpc.conf",
     "/etc/nginx/sites-enabled", "/etc/lirc", "/etc/eventlircd.d",
+    "/etc/rc_maps.cfg", "/etc/systemd/system/lircd.service.d",
+    "/etc/systemd/system/yavdr-xorg.service", "/etc/systemd/system/headless-session@.service",
+    "/etc/X11/xorg.conf.d", "/home/vdr/.config/systemd/user",
     "/etc/fstab", "/srv/vdr/video", "/srv/audio", "/srv/video",
     "/srv/picture", "/srv/files", "/srv/backups",
 )
@@ -28,7 +31,10 @@ UNITS = ("vdr.service", "vdr-suite-daemon.service", "vdr-suite-backend-agent.ser
          "vdr-suite-os-first-boot@server.service", "vdr-suite-os-native-prepare.service",
          "vdr-suite-os-remote-prepare.service", "vdr-suite-os-av-prepare.service",
          "vdr-suite-os-home.service", "eventlircd.service", "lircd.service",
-         "lircd2uinput.service", "yavdr-frontend.service", "nginx.service")
+         "lircd2uinput.service", "lircd.socket", "lircd-uinput.service", "lircmd.service",
+         "yavdr-xorg.service", "headless-session@vdr.service", "nginx.service")
+USER_UNITS = ("yavdr-frontend.service", "yavdr-desktop.target", "irexec.service",
+              "osd2web.service", "pulseaudio.service", "pulseaudio.socket")
 ABI = re.compile(r"\bvdr-abi-[a-zA-Z0-9.+~-]+\b")
 
 
@@ -117,17 +123,24 @@ def observe(target, runner=run, root=Path("/")):
         for name in NATIVE_CONFIG:
             p = folder.rstrip("/") + "/" + name
             metadata[p] = file_info(root, p)
-    units = {}
-    for name in UNITS:
-        code, output = runner(["systemctl", "show", name,
-                               "-p", "LoadState", "-p", "ActiveState",
-                               "-p", "UnitFileState", "-p", "SubState"])
-        # Never emit ExecStart, Environment, logs or credentials.
-        units[name] = {"returncode": code,
-                       "state": {key: value for line in output.splitlines()
-                                 for key, sep, value in [line.partition("=")]
-                                 if sep and key in ("LoadState", "ActiveState",
-                                                    "UnitFileState", "SubState")}}
+    def unit_states(names, prefix):
+        units = {}
+        for name in names:
+            code, output = runner([*prefix, "show", name,
+                                   "-p", "LoadState", "-p", "ActiveState",
+                                   "-p", "UnitFileState", "-p", "SubState"])
+            # Never emit ExecStart, Environment, logs or credentials.
+            units[name] = {"returncode": code,
+                           "state": {key: value for line in output.splitlines()
+                                     for key, sep, value in [line.partition("=")]
+                                     if sep and key in ("LoadState", "ActiveState",
+                                                        "UnitFileState", "SubState")}}
+        return units
+
+    units = unit_states(UNITS, ["systemctl"])
+    # Upstream yaVDR manages these units in the VDR user's systemd session.
+    # An inaccessible user bus is unknown, not evidence that the unit is stopped.
+    user_units = unit_states(USER_UNITS, ["systemctl", "--user", "--machine=vdr@.host"])
     code, raw = runner(["id", "-u", "vdr"])
     uid = int(raw.strip()) if code == 0 and raw.strip().isdecimal() else None
     code, raw = runner(["id", "-g", "vdr"])
@@ -149,7 +162,7 @@ def observe(target, runner=run, root=Path("/")):
             "installed_profiles": profiles, "packages": pkg,
             "vdr_identity": {"uid": uid, "gid": gid},
             "vdr_paths": paths, "plugin_states": tv.get("plugin_states", {}),
-            "services": units, "paths": metadata,
+            "services": units, "vdr_user_services": user_units, "paths": metadata,
             "mount_inventory": {"returncode": code, "mounts": mounts},
             "recording_activity": "not verified; inspect active recordings/timers before maintenance",
             "next_steps": [
@@ -167,7 +180,7 @@ PROFILE_PACKAGES = {"suite-htpc": "vdr-suite-os-htpc",
                     "suite-server": "vdr-suite-os-server"}
 OUTPUT_PLUGINS = {"vaapivideo", "softhddevice", "softhddevice-cuvid",
                   "softhddevice-drm", "softhddevice-drm-gles", "softhdcuvid",
-                  "softhddrm", "softhdvaapi", "xineliboutput", "xine"}
+                  "softhddrm", "softhdvaapi", "xineliboutput", "xine", "pvr350", "vaapidevice"}
 
 
 def profile_plan(report, runner=run):
@@ -302,7 +315,10 @@ def migration_plan(report, runner=run):
                     "vdr-suite-os-first-boot@htpc.service", {}),
                 "suite_first_boot_server": report["services"].get(
                     "vdr-suite-os-first-boot@server.service", {}),
-                "classic_frontend": report["services"].get("yavdr-frontend.service", {}),
+                "classic_xorg": report["services"].get("yavdr-xorg.service", {}),
+                "classic_headless_session": report["services"].get("headless-session@vdr.service", {}),
+                "classic_user_frontend": report.get("vdr_user_services", {}).get("yavdr-frontend.service", {}),
+                "classic_user_irexec": report.get("vdr_user_services", {}).get("irexec.service", {}),
                 "input_services": {name: report["services"].get(name, {})
                                    for name in ("eventlircd.service", "lircd.service",
                                                 "lircd2uinput.service")},

@@ -10,7 +10,7 @@ REQUIRED = ("vaapivideo", "suiteosd", "suitebridge", "epgsearch",
             "tvscraper", "mp3", "image_next", "web", "osdteletext")
 ALTERNATIVE_OUTPUTS = ("softhddevice", "softhddevice-cuvid", "softhddevice-drm",
                        "softhddevice-drm-gles", "softhdcuvid", "softhddrm",
-                       "softhdvaapi", "xineliboutput", "xine")
+                       "softhdvaapi", "xineliboutput", "xine", "pvr350", "vaapidevice")
 STATES = {"enabled", "disabled", "static"}
 
 
