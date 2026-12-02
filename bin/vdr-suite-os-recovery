@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Verify a migration backup and stage explicitly selected files for recovery."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -92,7 +93,7 @@ def verify_sqlite(tar, member):
     with tempfile.TemporaryDirectory(prefix="suite-os-recovery-") as temp:
         path = Path(temp) / "snapshot.db"
         copy_member(tar, member, path)
-        with sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True) as db:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                 raise ValueError("database integrity check failed")
 
@@ -166,19 +167,175 @@ def prepare(backup, destination=None, selection=()):
         os.umask(old_umask)
 
 
+
+def mount_targets():
+    import re
+    return {re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)),
+                   line.split()[4])
+            for line in Path("/proc/self/mountinfo").read_text().splitlines()
+            if len(line.split()) > 4}
+
+
+def offline_restore(staging, root):
+    """Apply a freshly prepared selection to an operator-designated offline root.
+
+    Preserve prior entries in the private staging directory before any target
+    changes. Individual replacements are atomic, not a system-wide transaction.
+    """
+    staging = Path(staging).resolve()
+    root = Path(root).resolve(strict=True)
+    if (root == Path("/") or not root.is_dir() or root == staging
+            or root in staging.parents or staging in root.parents):
+        raise ValueError("use a separate offline target root")
+    plan = json.loads((staging / "recovery-plan.json").read_text())
+    if plan.get("state") != "prepared":
+        raise ValueError("no prepared recovery selection")
+    entries = {manifest_path(item["path"]): item for item in plan["entries"]}
+    if len(entries) != len(plan["entries"]):
+        raise ValueError("duplicate recovery path")
+    mounts = mount_targets()
+    prior = {}
+    parents = set()
+
+    def check_path(name, directory=False):
+        target = root / canonical(name)
+        for parent in reversed(target.parents):
+            if parent == root or not parent.is_relative_to(root):
+                continue
+            if str(parent) in mounts:
+                raise ValueError("nested mount in recovery path")
+            if os.path.lexists(parent) and (parent.is_symlink() or not parent.is_dir()):
+                raise ValueError("non-directory or linked recovery ancestor")
+            parents.add(parent)
+        if str(target) in mounts:
+            raise ValueError("nested mount in recovery target")
+        if os.path.lexists(target):
+            if directory:
+                if target.is_symlink() or not target.is_dir():
+                    raise ValueError("directory recovery conflicts with existing entry")
+            elif not target.is_symlink() and not target.is_file():
+                raise ValueError("file recovery conflicts with existing entry")
+            prior[name] = True
+        else:
+            prior[name] = False
+        return target
+
+    # Preflight every selected path before saving or modifying any target.
+    for name, item in entries.items():
+        check_path(name, item["kind"] == "directory")
+        if item["kind"] not in ("directory", "symlink"):
+            payload = staging / "payload" / name
+            if not payload.is_file() or payload.is_symlink():
+                raise ValueError("missing prepared payload")
+    db_name = "var/lib/vdr-suite/vdr-suite.db"
+    sidecars = []
+    if db_name in entries and entries[db_name]["kind"] == "sqlite-snapshot":
+        for suffix in ("-wal", "-shm", "-journal"):
+            name = db_name + suffix
+            if name in entries:
+                raise ValueError("unexpected selected SQLite sidecar")
+            target = check_path(name)
+            if prior[name]:
+                sidecars.append(target)
+    implicit_missing = sorted(str(path.relative_to(root)) for path in parents
+                              if not path.exists() and str(path.relative_to(root)) not in entries)
+    old_umask = os.umask(0o077)
+    try:
+        # Store only selected entries, never recursively copy a target tree.
+        with tarfile.open(staging / "previous.tar", "x", dereference=False,
+                          format=tarfile.PAX_FORMAT) as tar:
+            for name in sorted(prior):
+                if prior[name]:
+                    tar.add(root / name, arcname=name, recursive=False)
+        with (staging / "previous.json").open("x") as stream:
+            json.dump({"state": "saved-before-restore",
+                       "existing": ["/" + name for name in prior if prior[name]],
+                       "absent": ["/" + name for name in prior if not prior[name]],
+                       "implicit_directories": ["/" + name for name in implicit_missing],
+                       "note": "Prior selected entries only; not a full system snapshot."},
+                      stream, indent=2)
+            stream.write("\n")
+        dirs = parents | {root / name for name, item in entries.items()
+                          if item["kind"] == "directory"}
+        for path in sorted(dirs, key=lambda p: len(p.parts)):
+            if not path.exists():
+                path.mkdir(mode=0o755)
+                path.chmod(0o755)
+        # The offline SQLite target must not retain stale WAL/SHM/journal files.
+        # All existing sidecars were captured in previous.tar above.
+        for path in sidecars:
+            path.unlink()
+
+        def metadata(path, item, link=False):
+            os.chown(path, item["uid"], item["gid"], follow_symlinks=not link)
+            if not link:
+                os.chmod(path, item["mode"])
+            os.utime(path, (item["mtime"], item["mtime"]), follow_symlinks=not link)
+
+        # Write regular files before links, without following existing links.
+        for name, item in entries.items():
+            if item["kind"] in ("directory", "symlink"):
+                continue
+            target = root / name
+            fd, tempname = tempfile.mkstemp(prefix=".suite-recovery-", dir=target.parent)
+            temp = Path(tempname)
+            try:
+                with os.fdopen(fd, "wb") as stream, (staging / "payload" / name).open("rb") as source:
+                    shutil.copyfileobj(source, stream)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                metadata(temp, item)
+                os.replace(temp, target)
+            finally:
+                temp.unlink(missing_ok=True)
+        for name, item in entries.items():
+            if item["kind"] != "symlink":
+                continue
+            target = root / name
+            with tempfile.TemporaryDirectory(prefix=".suite-link-", dir=target.parent) as tempdir:
+                temp = Path(tempdir) / "link"
+                temp.symlink_to(item["link_target"])
+                metadata(temp, item, link=True)
+                os.replace(temp, target)
+        for name in sorted(entries, key=lambda p: len(PurePosixPath(p).parts), reverse=True):
+            if entries[name]["kind"] == "directory":
+                metadata(root / name, entries[name])
+        result = {"state": "offline-restored", "restored": len(entries),
+                  "saved_previous_entries": sum(prior.values()),
+                  "removed_saved_sqlite_sidecars": len(sidecars),
+                  "note": "Offline selected files only; no service or package changes."}
+        with (staging / "restore-result.json").open("x") as stream:
+            json.dump(result, stream, indent=2)
+            stream.write("\n")
+        return result
+    finally:
+        os.umask(old_umask)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backup", required=True, type=Path)
     parser.add_argument("--destination", type=Path, help="new private staging directory")
     parser.add_argument("--select", action="append", default=[], metavar="ABSOLUTE_PATH",
                         help="archived file or directory; repeat for multiple selections")
+    parser.add_argument("--restore-to", type=Path,
+                        help="explicit offline target root; apply selected recovery files")
     args = parser.parse_args()
     try:
+        if args.restore_to is not None:
+            if not args.destination or not args.select:
+                raise ValueError("offline restore requires staging and selection")
+            target = args.restore_to.resolve(strict=True)
+            source = args.backup.resolve()
+            if target == Path("/") or target == source or target in source.parents or source in target.parents:
+                raise ValueError("offline target must be separate from backup")
         result = prepare(args.backup, args.destination, args.select)
+        if args.restore_to is not None:
+            result = offline_restore(args.destination, args.restore_to)
     except (OSError, ValueError, KeyError, TypeError, AttributeError,
             RuntimeError, sqlite3.Error, tarfile.TarError):
         print(json.dumps({"state": "recovery-failed",
-                          "note": "No live restore performed; inspect private backup/staging."}))
+                          "note": "Inspect private staging and previous.tar; offline target may be partially restored."}))
         return 1
     print(json.dumps(result, indent=2))
     return 0

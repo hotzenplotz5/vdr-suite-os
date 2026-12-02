@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Private scoped migration backup. Never change service or media ownership."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -42,9 +43,9 @@ def sqlite_snapshot(source, destination):
     def progress(status, remaining, total):
         if time.monotonic() > deadline:
             raise TimeoutError("SQLite backup deadline exceeded")
-    with sqlite3.connect(Path(source).resolve().as_uri() + "?mode=ro", uri=True,
-                         timeout=5) as db:
-        with sqlite3.connect(destination) as out:
+    with closing(sqlite3.connect(Path(source).resolve().as_uri() + "?mode=ro", uri=True,
+                                 timeout=5)) as db:
+        with closing(sqlite3.connect(destination)) as out:
             db.backup(out, pages=128, progress=progress, sleep=0.1)
             if out.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                 raise ValueError("SQLite snapshot integrity check failed")
