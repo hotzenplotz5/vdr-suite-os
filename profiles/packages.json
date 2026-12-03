@@ -112,9 +112,9 @@
     "repository": "https://github.com/hotzenplotz5/vdr-plugin-image-nex",
     "upstream": "https://github.com/vdr-projects/vdr-plugin-image",
     "reference_installed_version": "0.7.0~rc1-1",
-    "source_branch_candidate": "fix/skindesigner-grid-20261125",
-    "source_commit": "ab2af716995fdbd862769403c7b239aecef136e4",
-    "status": "retain existing fork; exact installed source and release branch not proven"
+    "source_branch_candidate": "master",
+    "source_commit": "bd5de6063334824505cf15710fb3b9c720b3f5e0",
+    "status": "master includes complete modernization; maintainer approved merge; exact PPA build and device stable-release acceptance pending"
   },
   "reference_observation": {
     "vdr": "2.8.3-0yavdr0~resolute",

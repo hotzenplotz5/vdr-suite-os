@@ -6,7 +6,7 @@ The three .recipe files are **templates**, not already-created Launchpad recipes
 
 | Package | GitHub repository | Branch | Current changelog baseline |
 |---|---|---|---|
-| vdr-plugin-image-next | hotzenplotz5/vdr-plugin-image-nex | fix/skindesigner-grid-20261125 | 0.7.0~rc1-1 |
+| vdr-plugin-image-next | hotzenplotz5/vdr-plugin-image-nex | master | 0.7.0~rc1-1 |
 | vdr-plugin-suiteosd | hotzenplotz5/vdr-plugin-suiteosd | main | 0.9.29~dev |
 | vdr-plugin-web | hotzenplotz5/vdr-plugin-web | work/vdr-suite-hbbtv-runtime-v1 | 0.0.1+git20261126-b621852-1yavdr1+vdrsuite3 |
 
@@ -31,3 +31,5 @@ The web recipe uses the existing patched branch, not upstream master. CEF browse
 The separate Fork daily packaging preview workflow checks signed real APT sources, prints candidate policies for all required fork and Suite packages, exercises the recipe using the GitHub source URL in a disposable Resolute environment and attempts actual VDR 2.8.3 ABI binary builds for the three templates. It is not a publication workflow, requires no signing key or Launchpad write token, and does not change or block existing OS fixture CI. A failed source or ABI build is a result to fix, not a reason to fabricate package availability.
 
 References: https://ubuntu.com/docs/launchpad/user/how-to/source-package-recipe/ and https://ubuntu.com/docs/launchpad/user/explanation/packaging/packaging/.
+
+2026-12-03: Image Next master now contains the complete 0.7.0-rc1 modernization (fast-forward ab2af716; CI 3/3); master push CI enabled in bd5de606. Use master for the daily recipe, not the historical feature branch. Physical-device stable-release acceptance remains pending.
