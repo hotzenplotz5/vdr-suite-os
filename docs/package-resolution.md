@@ -45,3 +45,5 @@ Own packages must be published as coherent Resolute/VDR ABI builds before offeri
 Draft Debian manifests now exist (UNRELEASED). The inventory and manifest are checked against one another by offline tests; they deliberately retain the full HTPC target including not-yet-published HbbTV packages. This is not a resolved or publicly installable package set. The normal Ubuntu add-apt-repository mechanism replaces the proposed custom bootstrap. See [Debian packages](debian-packages.md).
 
 Publication of MP3, Image Next and the complete HbbTV stack is a priority OS.1 task. Current MP3 CI expects VDR 2.8.4, while this draft uses the 2.8.3 reference; select one verified ABI family across the stack. See launchpad-publication.md. No silent reduction of HTPC features.
+
+The separate development archive selected 2026-12-03 is ppa:hotzenplotz5/vdr-suite-daily. For daily-profile tests use that archive instead of the older Suite PPA; do not silently change a production installation. See launchpad-publication.md for daily recipe status.

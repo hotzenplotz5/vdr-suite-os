@@ -39,8 +39,8 @@ jobs:
           printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
           chmod 755 /usr/sbin/policy-rc.d
           apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
-          apt-get install -y --no-install-recommends ca-certificates software-properties-common git git-build-recipe dpkg-dev devscripts build-essential debhelper
-          for ppa in seahawk1986-hotmail/resolute-main seahawk1986-hotmail/vdr-2.8.3 hotzenplotz5/vdr-suite; do
+          apt-get install -y --no-install-recommends ca-certificates software-properties-common git git-build-recipe pristine-tar dpkg-dev devscripts build-essential debhelper
+          for ppa in seahawk1986-hotmail/resolute-main seahawk1986-hotmail/vdr-2.8.3 hotzenplotz5/vdr-suite-daily; do
             add-apt-repository -y "ppa:$ppa"
           done
           apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
@@ -65,8 +65,15 @@ jobs:
           git config --global user.email 'noreply@github.com'
           work=$(mktemp -d)
           recipe="$work/source.recipe"
-          sed "s|https://git.launchpad.net/~hotzenplotz5/+git/$REPOSITORY|https://github.com/hotzenplotz5/$REPOSITORY.git|" "packaging/launchpad/$PACKAGE.recipe" >"$recipe"
+          sed "s|lp:~hotzenplotz5/vdr-suite/+git/$REPOSITORY|https://github.com/hotzenplotz5/$REPOSITORY.git|" "packaging/launchpad/$PACKAGE.recipe" >"$recipe"
           cat "$recipe"
+          # git-build-recipe invokes debuild -S, which checks Build-Depends
+          # before constructing the source archive. Install dependencies from
+          # the same branch first, then rebuild the actual generated .dsc.
+          branch=$(awk 'NR==2 {print $2}' "$recipe")
+          git clone --depth 1 --branch "$branch" "https://github.com/hotzenplotz5/$REPOSITORY.git" "$work/deps"
+          git -C "$work/deps" rev-parse HEAD
+          apt-get build-dep -y "$work/deps"
           git-build-recipe --allow-fallback-to-native "$recipe" "$work/staged"
           dsc=$(find "$work/staged" -maxdepth 2 -name '*.dsc' -print -quit)
           test -n "$dsc"

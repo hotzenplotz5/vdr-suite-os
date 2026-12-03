@@ -152,7 +152,7 @@
     "htpc_output": "vdr-plugin-vaapivideo"
   },
   "publication": {
-    "target_ppa": "hotzenplotz5/vdr-suite",
+    "target_ppa": "hotzenplotz5/vdr-suite-daily",
     "series": "resolute",
     "priority": [
       "vdr-plugin-mp3",
@@ -162,10 +162,12 @@
       "remotetranscode",
       "vdr-plugin-suiteosd"
     ],
-    "scope": "all missing own packages and released addons",
-    "status": "archive availability unverified; no upload performed",
+    "scope": "all own packages, plugins, and released addons including Suite core and OS",
+    "status": "daily archive selected by maintainer; web recipe edited by maintainer; actual archive publication and remaining recipes unverified",
     "abi_note": "MP3 master packaging workflow expects 2.8.4; OS reference 2.8.3; resolve coherent ABI before publication",
-    "hbbtv_note": "full publication requested; upstream redistribution rights for cefbrowser/remotetranscode remain unclear per Suite HbbTV installation guide"
+    "hbbtv_note": "full publication requested; upstream redistribution rights for cefbrowser/remotetranscode remain unclear per Suite HbbTV installation guide",
+    "stable_ppa": "hotzenplotz5/vdr-suite",
+    "daily_version_template": "{debversion}+daily3+{time}+r{revno}+g{git-commit}"
   },
   "remote_policy": {
     "default_candidate": "existing yaVDR IRMP/eventlircd route",
