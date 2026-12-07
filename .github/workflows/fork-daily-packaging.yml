@@ -39,7 +39,7 @@ jobs:
           printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
           chmod 755 /usr/sbin/policy-rc.d
           apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
-          apt-get install -y --no-install-recommends ca-certificates software-properties-common git git-build-recipe pristine-tar dpkg-dev devscripts build-essential debhelper
+          apt-get install -y --no-install-recommends ca-certificates software-properties-common git git-build-recipe pristine-tar quilt dpkg-dev devscripts build-essential debhelper
           for ppa in seahawk1986-hotmail/resolute-main seahawk1986-hotmail/vdr-2.8.3 hotzenplotz5/vdr-suite-daily; do
             add-apt-repository -y "ppa:$ppa"
           done
