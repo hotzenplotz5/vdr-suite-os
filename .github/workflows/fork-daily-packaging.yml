@@ -25,6 +25,8 @@ jobs:
             repository: vdr-plugin-suiteosd
           - package: vdr-plugin-web
             repository: vdr-plugin-web
+          - package: vdr-plugin-mp3
+            repository: vdr-plugin-mp3
     container:
       image: ubuntu:26.04
     steps:
@@ -44,7 +46,7 @@ jobs:
             add-apt-repository -y "ppa:$ppa"
           done
           apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
-          apt-cache policy vdr vdr-dev vdr-plugin-image-next vdr-plugin-mp3 vdr-plugin-suiteosd vdr-plugin-web cefbrowser remotetranscode vdr-suite-daemon vdr-suite-backend-agent vdr-plugin-suitebridge vdr-suite-addon-image vdr-suite-addon-media-tools vdr-suite-addon-music
+          apt-cache policy vdr vdr-dev vdr-plugin-image-next vdr-plugin-mp3 vdr-plugin-mplayer vdr-plugin-suiteosd vdr-plugin-web cefbrowser remotetranscode vdr-suite-daemon vdr-suite-backend-agent vdr-plugin-suitebridge vdr-suite-addon-image vdr-suite-addon-media-tools vdr-suite-addon-music
           candidate=$(apt-cache policy vdr-dev | awk '/Candidate:/ {print $2}')
           case "$candidate" in
             2.8.3|2.8.3-*|2.8.3+*) ;;
@@ -65,7 +67,12 @@ jobs:
           git config --global user.email 'noreply@github.com'
           work=$(mktemp -d)
           recipe="$work/source.recipe"
-          sed "s|lp:~hotzenplotz5/vdr-suite/+git/$REPOSITORY|https://github.com/hotzenplotz5/$REPOSITORY.git|" "packaging/launchpad/$PACKAGE.recipe" >"$recipe"
+          if [[ "$PACKAGE" == vdr-plugin-mp3 ]]; then
+            # Mirror the already published daily version scheme; no new LP recipe.
+            printf '%s\n' '# git-build-recipe format 0.4 deb-version {debversion}+daily3+{time}+r{revno}+g{git-commit}' "https://github.com/hotzenplotz5/$REPOSITORY.git master" >"$recipe"
+          else
+            sed "s|lp:~hotzenplotz5/vdr-suite/+git/$REPOSITORY|https://github.com/hotzenplotz5/$REPOSITORY.git|" "packaging/launchpad/$PACKAGE.recipe" >"$recipe"
+          fi
           cat "$recipe"
           # git-build-recipe invokes debuild -S, which checks Build-Depends
           # before constructing the source archive. Install dependencies from
@@ -93,8 +100,92 @@ jobs:
           apt-get build-dep -y .
           dpkg-query -W vdr-dev
           dpkg-buildpackage -b -us -uc -j2
-          deb=$(find "$work" -maxdepth 1 -name "${PACKAGE}_*.deb" -print -quit)
-          test -n "$deb"
-          dpkg-deb -f "$deb" Package Version Depends
-          dpkg-deb -f "$deb" Depends | grep -F 'vdr-abi-2.8.3'
-          echo "DAILY_RECIPE_BINARY_ABI_PASS=$PACKAGE"
+          packages=("$PACKAGE")
+          if [[ "$PACKAGE" == vdr-plugin-mp3 ]]; then
+            packages+=(vdr-plugin-mplayer)
+          fi
+          for binary in "${packages[@]}"; do
+            deb=$(find "$work" -maxdepth 1 -name "${binary}_*.deb" -print -quit)
+            test -n "$deb"
+            dpkg-deb -f "$deb" Package Version Depends
+            dpkg-deb -f "$deb" Depends | grep -F 'vdr-abi-2.8.3'
+            echo "DAILY_RECIPE_BINARY_ABI_PASS=$binary"
+          done
+
+  profile-resolution:
+    # Separate evidence jobs; no changes to the installer or production sources.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        vdr: ['2.8.3', '2.8.4']
+    container:
+      image: ubuntu:26.04
+    steps:
+      - name: Prepare isolated signed APT source set
+        shell: bash
+        env:
+          VDR_VERSION: ${{ matrix.vdr }}
+        run: |
+          set -euxo pipefail
+          . /etc/os-release
+          test "$VERSION_CODENAME" = resolute
+          test "$(dpkg --print-architecture)" = amd64
+          export DEBIAN_FRONTEND=noninteractive
+          printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
+          chmod 755 /usr/sbin/policy-rc.d
+          apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          apt-get install -y --no-install-recommends ca-certificates software-properties-common git python3
+          for ppa in seahawk1986-hotmail/resolute-main "seahawk1986-hotmail/vdr-$VDR_VERSION" hotzenplotz5/vdr-suite-daily; do
+            add-apt-repository -y "ppa:$ppa"
+          done
+          apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          apt-cache policy vdr vdr-dev
+          for pkg in vdr vdr-dev; do
+            candidate=$(apt-cache policy "$pkg" | awk '/Candidate:/ {print $2}')
+            case "$candidate" in
+              "$VDR_VERSION"|"$VDR_VERSION"-*|"$VDR_VERSION"+*) ;;
+              *) echo "REFERENCE_ABI_UNAVAILABLE=$pkg:$candidate"; exit 1 ;;
+            esac
+          done
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Audit full profiles and published package ABI without installation
+        shell: bash
+        run: |
+          set -euxo pipefail
+          for profile in htpc server; do
+            python3 tools/audit_packages.py --profile "$profile" >"/tmp/$profile.json"
+            python3 - "$profile" <<'PY'
+          import json, sys
+          profile = sys.argv[1]
+          with open(f"/tmp/{profile}.json") as f:
+              report = json.load(f)
+          print("PROFILE", profile)
+          for package, details in report["packages"].items():
+              print(package, "CANDIDATE", details["candidate"])
+              print(details["policy"]["stdout"])
+              metadata = details["metadata"]
+              if metadata:
+                  for line in metadata["stdout"].splitlines():
+                      if line.startswith(("Version:", "Depends:", "Pre-Depends:", "Provides:", "Conflicts:", "Breaks:")):
+                          print(line)
+          print("MISSING", report["missing_candidates"])
+          print("PROBE_ERRORS", report["probe_errors"])
+          simulation = report["simulation"]
+          print(simulation["stdout"], simulation["stderr"])
+          print("PROFILE_SIMULATION_EXIT", profile, simulation["returncode"])
+          PY
+          done
+          for pkg in vdr-plugin-mplayer vdr-suite-addon-music vdr-suite-os-common vdr-suite-os-config vdr-suite-os-htpc vdr-suite-os-server; do
+            apt-cache policy "$pkg"
+            candidate=$(apt-cache policy "$pkg" | awk '/Candidate:/ {print $2}')
+            if [[ -n "$candidate" && "$candidate" != "(none)" ]]; then
+              apt-cache show "$pkg=$candidate" | grep -E '^(Package|Version|Depends|Provides):'
+            else
+              echo "NO_CANDIDATE=$pkg"
+            fi
+          done
+          echo "PROFILE_AUDIT_COMPLETE (simulation status above; not installation acceptance)"
