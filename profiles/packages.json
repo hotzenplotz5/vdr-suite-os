@@ -5,7 +5,7 @@
     "series": "resolute",
     "architecture": "amd64"
   },
-  "status": "source-inventory-not-resolved",
+  "status": "server-profile-apt-simulation-passed-htpc-publication-incomplete",
   "sources": [
     {
       "id": "ubuntu",
@@ -13,23 +13,23 @@
     },
     {
       "id": "seahawk",
-      "ppa": "seahawk1986-hotmail/vdr-2.8.3",
-      "status": "unverified"
+      "ppa": "seahawk1986-hotmail/vdr-2.8.4",
+      "status": "signed Resolute index and VDR/vdr-dev 2.8.4-0yavdr1~resolute verified in run 47873277183"
     },
     {
       "id": "suite",
-      "ppa": "hotzenplotz5/vdr-suite",
-      "status": "unverified"
+      "ppa": "hotzenplotz5/vdr-suite-daily",
+      "status": "signed daily archive verified; not all required packages published"
     },
     {
       "id": "seahawk-resolute-main",
       "ppa": "seahawk1986-hotmail/resolute-main",
-      "status": "declared in upstream yavdr-ansible devel; availability unverified"
+      "status": "signed source used in run 47873277183"
     },
     {
       "id": "seahawk-yavdr-default-vdr",
       "ppa": "seahawk1986-hotmail/vdr-2.8.1",
-      "status": "declared in upstream yavdr-ansible devel; compare with candidate vdr-2.8.3, do not mix ABI families"
+      "status": "historical upstream default; do not mix with VDR 2.8.4"
     }
   ],
   "common": {
@@ -163,8 +163,8 @@
       "vdr-plugin-suiteosd"
     ],
     "scope": "all own packages, plugins, and released addons including Suite core and OS",
-    "status": "daily archive selected by maintainer; web recipe edited by maintainer; actual archive publication and remaining recipes unverified",
-    "abi_note": "MP3 master packaging workflow expects 2.8.4; OS reference 2.8.3; resolve coherent ABI before publication",
+    "status": "daily archive verified for core, MP3/MPlayer, Image Next and older web fork; corrected web version publication and remaining HTPC packages pending",
+    "abi_note": "VDR 2.8.4 selected: signed APT server simulation passed, 2.8.3 failed; HTPC still lacks SuiteOSD, cefbrowser and remotetranscode. Run 47873277183.",
     "hbbtv_note": "full publication requested; upstream redistribution rights for cefbrowser/remotetranscode remain unclear per Suite HbbTV installation guide",
     "stable_ppa": "hotzenplotz5/vdr-suite",
     "daily_version_template": "{debversion}+daily3+{time}+r{revno}+g{git-commit}"

@@ -3,7 +3,7 @@
 | Phase | Deliverable | State |
 |---|---|---|
 | OS.0 | Architecture, rules, source dependency audit, initial profile inventory | in progress; source baseline documented, package closure outstanding |
-| OS.1 | Signed package sources, resolved inventory and metapackages | in progress; draft Debian metapackages and resolver added; real closure and priority publication work pending (MP3, Image Next, full HbbTV, SuiteOSD and other missing own packages) |
+| OS.1 | Signed package sources, resolved inventory and metapackages | in progress; VDR 2.8.4 signed sources and server inventory APT simulation verified (47873277183); HTPC missing SuiteOSD, cefbrowser, remotetranscode; OS metapackages not published |
 | OS.2 | APT-based online installation and shared idempotent provisioning | in progress; profile postinst schedules first-boot baseline; full automatic provisioning pending |
 | OS.3 | Intel reference hardware discovery, media storage and drivers | in progress; read-only hardware inventory implemented |
 | OS.4 | Native vaapivideo output, SuiteOSD, HDMI/audio and remote | in progress; HTPC-only automatic pre-VDR preparation, additive plugins, device groups and IRMP/eventlircd and conservative HDMI audio configuration and native Home startup request; physical runtime pending |

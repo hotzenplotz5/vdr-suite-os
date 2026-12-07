@@ -6,8 +6,8 @@ from pathlib import Path
 
 PROFILES = ("htpc", "server")
 PPAS = ("ppa:seahawk1986-hotmail/resolute-main",
-        "ppa:seahawk1986-hotmail/vdr-2.8.3",
-        "ppa:hotzenplotz5/vdr-suite")
+        "ppa:seahawk1986-hotmail/vdr-2.8.4",
+        "ppa:hotzenplotz5/vdr-suite-daily")
 
 
 def config(profile):

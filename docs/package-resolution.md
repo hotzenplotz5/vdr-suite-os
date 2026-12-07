@@ -6,10 +6,10 @@ Status: initial read-only tooling. No metapackage or installer published. Source
 
 For a fresh disposable Ubuntu 26.04 amd64 VM, the proposed APT source set is Ubuntu's existing signed archives plus:
 - ppa:seahawk1986-hotmail/resolute-main (yaVDR base)
-- ppa:seahawk1986-hotmail/vdr-2.8.3 (candidate VDR ABI family)
-- ppa:hotzenplotz5/vdr-suite (Suite)
+- ppa:seahawk1986-hotmail/vdr-2.8.4 (verified development ABI family)
+- ppa:hotzenplotz5/vdr-suite-daily (Suite development archive)
 
-Verify each archive and its signing identity before adding it. Use distribution-supported per-repository key handling, never apt-key or trusted=yes. The 2.8.1 source in upstream yaVDR-Ansible defaults is a distinct alternative to evaluate in a separate VM, not an additional VDR source to enable alongside 2.8.3. Never change origins or downgrade VDR silently.
+Verify each archive and its signing identity before adding it. Use distribution-supported per-repository key handling, never apt-key or trusted=yes. The 2.8.1 source in upstream yaVDR-Ansible defaults is a distinct alternative to evaluate in a separate VM, not an additional VDR source to enable alongside 2.8.4. Never change origins or downgrade VDR silently.
 
 For now source preparation is manual in the disposable VM. Once the archive metadata is available and reviewed, implement the shared Ansible repository role and metapackages from the resolved inventory, with an explicit ABI family. Do not run these operations on the productive yaVDR.
 
@@ -47,3 +47,5 @@ Draft Debian manifests now exist (UNRELEASED). The inventory and manifest are ch
 Publication of MP3, Image Next and the complete HbbTV stack is a priority OS.1 task. Current MP3 CI expects VDR 2.8.4, while this draft uses the 2.8.3 reference; select one verified ABI family across the stack. See launchpad-publication.md. No silent reduction of HTPC features.
 
 The separate development archive selected 2026-12-03 is ppa:hotzenplotz5/vdr-suite-daily. For daily-profile tests use that archive instead of the older Suite PPA; do not silently change a production installation. See launchpad-publication.md for daily recipe status.
+
+2026-12-07: the signed-source audits in run 47873277183 selected VDR and vdr-dev 2.8.4-0yavdr1~resolute, with the server inventory simulation returning 0. The older 2.8.3 server simulation failed because current Suitebridge requires the 2.8.4 ABI. HTPC simulation returned 100 because SuiteOSD, cefbrowser and remotetranscode were missing. The development installer, inventory and preview now target 2.8.4 and daily; the older observations above are historical. Neither an actual installation nor OS metapackage publication is established.

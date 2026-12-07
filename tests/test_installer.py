@@ -23,6 +23,16 @@ class InstallerTests(unittest.TestCase):
             self.assertNotIn("early-commands", config)
             self.assertNotIn("user-data", config)
 
+    def test_verified_development_sources(self):
+        self.assertEqual(installer.PPAS, (
+            "ppa:seahawk1986-hotmail/resolute-main",
+            "ppa:seahawk1986-hotmail/vdr-2.8.4",
+            "ppa:hotzenplotz5/vdr-suite-daily"))
+        inventory = json.loads((ROOT / "profiles/packages.json").read_text())
+        sources = {item["id"]: item.get("ppa") for item in inventory["sources"]}
+        self.assertEqual(list(installer.PPAS), ["ppa:" + sources[key] for key in
+                         ("seahawk-resolute-main", "seahawk", "suite")])
+
     def test_same_production_package_path(self):
         for profile in installer.PROFILES:
             commands = installer.config(profile)["late-commands"]

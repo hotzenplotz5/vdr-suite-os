@@ -4,7 +4,7 @@ An Ubuntu-based VDR-Suite appliance with native television output, web frontend 
 
 ## Status
 
-Early development (OS.1/OS.2 foundation). No supported installer, ISO or production deployment is available yet. First target: Ubuntu 26.04 LTS (resolute), amd64.
+Early development (OS.1/OS.2 foundation). No supported installer, ISO or production deployment is available yet. First target: Ubuntu 26.04 LTS (resolute), amd64, VDR 2.8.4. The development installer uses Seahawk resolute-main and vdr-2.8.4 plus VDR-Suite daily; server inventory APT simulation passed, HTPC and metapackage publication remain incomplete.
 
 ## Profiles
 

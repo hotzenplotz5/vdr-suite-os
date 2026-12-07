@@ -1,6 +1,6 @@
 # Daily source-package recipes for the VDR-Suite PPA
 
-Maintainer decision, 2026-12-03: all own VDR-Suite packages, plugins, and released addons belong in the existing ppa:hotzenplotz5/vdr-suite-daily archive, with changed-source daily builds. Keep the existing vdr-suite archive separate. First target is Resolute amd64 and the reference VDR 2.8.3 ABI. No new GitHub branches or installation on the productive host. This supersedes the earlier fork-only/on-demand policy for the daily archive.
+Maintainer decision, 2026-12-03: all own VDR-Suite packages, plugins, and released addons belong in the existing ppa:hotzenplotz5/vdr-suite-daily archive, with changed-source daily builds. Keep the existing vdr-suite archive separate. First target is Resolute amd64 and the reference VDR 2.8.4 ABI. No new GitHub branches or installation on the productive host. This supersedes the earlier fork-only/on-demand policy for the daily archive.
 
 The three .recipe files are **templates**, not already-created Launchpad recipes. Import the corresponding GitHub repository into the maintainer's Launchpad account. Web's exact Launchpad repository URL lp:~hotzenplotz5/vdr-suite/+git/vdr-plugin-web was supplied by the maintainer; the remaining URLs are proposed import destinations under the same VDR-Suite project, not verified existing imports. For each missing import use Code > Import Git repository, owner hotzenplotz5, project vdr-suite, repository name as in the template, source GitHub URL https://github.com/hotzenplotz5/<repository>.git. Wait for successful import and verify the selected branch. Select the existing branch specified in the template. In Create packaging recipe set owner hotzenplotz5, archive ppa:hotzenplotz5/vdr-suite-daily, series Resolute, Build daily checked. Inspect existing recipes before creating duplicates. Request the initial build explicitly and check publication before treating the binary as available.
 
@@ -8,7 +8,7 @@ The three .recipe files are **templates**, not already-created Launchpad recipes
 |---|---|---|---|
 | vdr-plugin-image-next | hotzenplotz5/vdr-plugin-image-nex | master | 0.7.0~rc1-1 |
 | vdr-plugin-suiteosd | hotzenplotz5/vdr-plugin-suiteosd | main | 0.9.29~dev |
-| vdr-plugin-web | hotzenplotz5/vdr-plugin-web | work/vdr-suite-hbbtv-runtime-v1 | 0.0.1+git20261126-b621852-1yavdr1+vdrsuite3 |
+| vdr-plugin-web | hotzenplotz5/vdr-plugin-web | work/vdr-suite-hbbtv-runtime-v1 | 0.0.1+git20261204-160-4c530c7-1yavdr1+vdrsuite5 |
 
 Version scheme: append +daily3+{time}+r{revno}+g{git-commit} to the source changelog version, preserving Debian epoch, upstream version and revision. UTC build time takes precedence over first-parent revision count. This supports a later build of the same revision and successive normal fast-forward development commits. The same source/version in the same time slot must not be reuploaded. A future changelog must not lower the base relative to published packages. Launchpad may append a distribution-specific suffix. Compare the actual result against the existing PPA and installed versions; a newer timestamp cannot compensate for a lower base version. For example image-next 0.7.0~rc1-1+daily3+202612022000+r123+gabcdef0 is greater than 0.7.0~rc1-1, and a later daily timestamp is greater again; 0.7.0-1 is greater than both. SuiteOSD's native version remains without a Debian revision separator. Do not use the Git hash alone for ordering.
 
@@ -28,8 +28,10 @@ The web recipe uses the existing patched branch, not upstream master. CEF browse
 
 ## Verification
 
-The separate Fork daily packaging preview workflow checks signed real APT sources, prints candidate policies for all required fork and Suite packages, exercises the recipe using the GitHub source URL in a disposable Resolute environment and attempts actual VDR 2.8.3 ABI binary builds for the three templates. It is not a publication workflow, requires no signing key or Launchpad write token, and does not change or block existing OS fixture CI. A failed source or ABI build is a result to fix, not a reason to fabricate package availability.
+The separate Fork daily packaging preview workflow checks signed real APT sources, prints candidate policies for all required fork and Suite packages, exercises the recipe using the GitHub source URL in a disposable Resolute environment and attempts actual VDR 2.8.4 ABI binary builds for the three templates and the existing MP3/MPlayer recipe scheme. It is not a publication workflow, requires no signing key or Launchpad write token, and does not change or block existing OS fixture CI. A failed source or ABI build is a result to fix, not a reason to fabricate package availability.
 
 References: https://ubuntu.com/docs/launchpad/user/how-to/source-package-recipe/ and https://ubuntu.com/docs/launchpad/user/explanation/packaging/packaging/.
 
 2026-12-03: Image Next master now contains the complete 0.7.0-rc1 modernization (fast-forward ab2af716; CI 3/3); master push CI enabled in bd5de606. Use master for the daily recipe, not the historical feature branch. Physical-device stable-release acceptance remains pending.
+
+2026-12-07: signed audit run 47873277183 verified the 2.8.4 source and server inventory simulation; current MP3/MPlayer, Image Next and Suitebridge publications already use that ABI. MP3 root packaging and daily publication now exist, superseding the earlier MP3 section; do not duplicate the recipe. HTPC dependencies and corrected web publication remain pending.
